@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Soussa Fresh Market app</title>
+<meta name="claude:search" content="A clickable prototype of a grocery shopping app for Soussa Fresh Market, in Arabic and English. Browse vegetables, fruits, the butcher, chicken, dairy, bakery and pantry, choose weights and meat cuts, fill a basket and send the order as a ready WhatsApp message. It runs like a phone app and can be shown in six visual looks. A supermarket ordering app mock-up with sample products and prices.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="lookFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="stage">
+  <aside class="side" aria-label="Prototype controls">
+    <p class="side-eye">Prototype</p>
+    <h1>Soussa Fresh Market app</h1>
+    <p class="side-sub">Use it like a phone. Products and prices are samples. The order opens as a WhatsApp message.</p>
+    <h2>Look</h2>
+    <div class="side-looks" id="sideLooks"></div>
+    <h2>Language</h2>
+    <div class="side-seg">
+      <button type="button" data-lang="ar" lang="ar">العربية</button>
+      <button type="button" data-lang="en">English</button>
+    </div>
+    <button type="button" class="side-restart" data-restart>Start again from the welcome screen</button>
+  </aside>
+  <div class="phone"><div class="app" id="app" data-look="a"></div></div>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
