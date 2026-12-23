@@ -14,7 +14,7 @@ const url = 'file://' + (process.argv[2] || ROOT) + '/index.html';
   let checks = 0;
   const expect = (key, name, got, want) => { checks++; if (got !== want) fails.push(`${key} ${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
   for (const [size, vp] of [['phone', { width: 390, height: 844 }], ['wide', { width: 1280, height: 860 }]]) {
-    for (const look of (process.argv[3] || 'abcdef').split('')) {
+    for (const look of (process.argv[3] || 'abcdefg').split('')) {
       const key = size + '-' + look;
       const ctx = await browser.newContext({ viewport: vp, hasTouch: size === 'phone' });
       await ctx.route(/wa\.me|whatsapp/, r => r.abort());
@@ -24,7 +24,7 @@ const url = 'file://' + (process.argv[2] || ROOT) + '/index.html';
       try {
       page.on('pageerror', e => errs.push(e.message));
       await page.goto(url + '#look-' + look, { waitUntil: 'networkidle' });
-      const lang = look === 'c' || look === 'e' ? 'ar' : 'en';
+      const lang = look === 'c' || look === 'e' || look === 'g' ? 'ar' : 'en';
       await page.click(`#app [data-pick-lang="${lang}"]`);
       await page.waitForTimeout(350);
       const word = lang === 'ar' ? 'خبز' : 'bread';
@@ -55,8 +55,12 @@ const url = 'file://' + (process.argv[2] || ROOT) + '/index.html';
 
       // the note in the product sheet
       await page.click('#tab [data-tab="home"]');
-      await page.evaluate(() => document.querySelector('[data-go="cat/meat"]').click());
-      await page.waitForTimeout(400);
+      if (!(await page.$('#view [data-go="cat/meat"]'))) {   // look G: turn the tray to the butcher first
+        await page.evaluate(() => document.querySelector('#view [data-dial-cat="meat"]').click());
+        await page.waitForTimeout(1000);
+      }
+      await page.evaluate(() => document.querySelector('#view [data-go="cat/meat"]').click());
+      await page.waitForTimeout(look === 'g' ? 1000 : 400);
       await page.click('[data-open="minced-beef"]');
       await page.waitForTimeout(450);
       await typeIn('#sh-note', 'no fat');

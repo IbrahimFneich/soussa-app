@@ -24,7 +24,9 @@
     { id: 'e', name: 'Big and simple', tabs: ['home', 'offers', 'cart', 'me'],
       fonts: 'family=Lexend:wght@400;600;700&family=Noto+Kufi+Arabic:wght@500;700;800' },
     { id: 'f', name: 'Stories', tabs: ['home', 'search', 'offers', 'cart', 'me'],
-      fonts: 'family=Outfit:wght@400;600;800&family=Alexandria:wght@400;600;800' }
+      fonts: 'family=Outfit:wght@400;600;800&family=Alexandria:wght@400;600;800' },
+    { id: 'g', name: 'The tray', tabs: ['home', 'offers', 'cart', 'search', 'me'],
+      fonts: 'family=Rakkas&family=Rubik:wght@400;500;700;900' }
   ];
   const TAB_ICON = { home: 'home', sections: 'grid', offers: 'tag', cart: 'basket', me: 'user', search: 'search' };
 
@@ -65,6 +67,7 @@
       restart: 'Start again from the welcome screen', howMuch: 'How much?', noteMeat: 'Note for the butcher',
       noteAny: 'Note (optional)', notePh: 'For example: ripe, for salad', notePhMeat: 'For example: no fat, in two bags',
       total: 'Total', added: 'Added to the basket', items: (n) => (n === 1 ? '1 item' : n + ' items'),
+      seeAllN: (n) => 'See all ' + n, prevSec: 'Previous section', nextSec: 'Next section',
       helpHi: 'Hello, I have a question about my order.'
     },
     ar: {
@@ -102,6 +105,7 @@
       restart: 'البدء من جديد من شاشة الترحيب', howMuch: 'الكمية', noteMeat: 'ملاحظة للملحّم',
       noteAny: 'ملاحظة (اختياري)', notePh: 'مثلاً: مستوية، للسلطة', notePhMeat: 'مثلاً: بدون دهن، بكيسين',
       total: 'المجموع', added: 'أُضيف إلى السلّة',
+      seeAllN: (n) => 'عرض الكل (' + n + ')', prevSec: 'القسم السابق', nextSec: 'القسم التالي',
       items: (n) => (n === 1 ? 'غرض واحد' : n === 2 ? 'غرضان' : n <= 10 ? n + ' أغراض' : n + ' غرضاً'),
       helpHi: 'مرحبا، عندي سؤال عن طلبي.'
     }
@@ -130,6 +134,9 @@
   let query = '';
   let sheet = null; // { kind: 'product' | 'help', id, q, opts, note }
   let lastMsg = '';
+  let dialK = 0;      // look G: how far the tray has been turned
+  let drag = null;    // look G: a turn of the tray in progress
+  let justDragged = false;
   const scrolls = {};
 
   function cleanCart(cart) {
@@ -240,14 +247,14 @@
     return '<span class="pc-price">' + (p.was ? '<s>' + lbp(p.was) + '</s>' : '') +
       '<span class="now"><b>' + lbp(p.usd) + '</b> <i>' + cur() + '</i></span><small class="usd" dir="ltr">' + usd(p.usd) + '</small></span>';
   }
-  function pc(p) {
-    return '<article class="pc' + (qty(p.id) ? ' has' : '') + '">' +
+  function pc(p, i) {
+    return '<article class="pc' + (qty(p.id) ? ' has' : '') + '" style="--i:' + (i || 0) + '">' +
       '<span class="pc-well" style="--tint:' + CAT[p.cat].tint + '">' + pic(p.id) + (p.was ? '<i class="pc-off" dir="ltr">−' + off(p) + '%</i>' : '') + '</span>' +
       '<button type="button" class="pc-name" data-open="' + p.id + '">' + nm(p) + '</button>' +
       '<small class="pc-unit">' + unitLabel(p) + '</small>' + price(p) +
       '<span class="pc-ctl" data-ctl="' + p.id + '">' + ctl(p) + '</span></article>';
   }
-  const plist = (ids, cls) => '<div class="plist ' + (cls || '') + '">' + ids.map((id) => pc(P[id])).join('') + '</div>';
+  const plist = (ids, cls) => '<div class="plist ' + (cls || '') + '">' + ids.map((id, i) => pc(P[id], i)).join('') + '</div>';
   function cats(cls) {
     return '<div class="cats ' + cls + '">' + D.cats.map((c) => {
       const count = D.products.filter((p) => p.cat === c.id).length;
@@ -332,8 +339,88 @@
         '<footer><button type="button" class="f-like" data-like aria-label="' + t('like') + '">' + I.heart + '</button>' +
         '<span class="f-buy" data-ctl="orange">' + ctl(o) + '</span></footer></article>' +
         head(t('fresh'), 'cat/veg') + plist(['banana', 'milk', 'cucumber', 'rotisserie', 'strawberries', 'pita']);
+    },
+    g() {
+      const c = D.cats[dialIdx()];
+      const n = D.cats.length;
+      return '<div class="g-home"><header class="g-top">' + logo('g-logo') + '<b>Soussa</b>' +
+        '<button type="button" class="g-ic" data-go="search" aria-label="' + t('searchTitle') + '">' + I.search + '</button>' + langBtn() + '</header>' +
+        '<div class="g-title" id="gTitle">' + gTitle(c) + '</div>' +
+        '<div class="g-stage" id="gStage">' + gStage(c) + '</div>' +
+        '<div class="g-zone">' +
+        '<button type="button" class="g-step g-prev" data-dial-step="-1" aria-label="' + t('prevSec') + '">' + I.back + '</button>' +
+        '<button type="button" class="g-step g-next" data-dial-step="1" aria-label="' + t('nextSec') + '">' + I.next + '</button>' +
+        '<i class="g-pin" aria-hidden="true"></i>' +
+        '<div class="g-wheel" id="gWheel" style="--rot:' + dialRot(dialK) + 'deg">' + D.cats.map((cat, i) =>
+          '<button type="button" class="g-seat' + (i === dialIdx() ? ' on' : '') + '" data-dial="' + i + '" data-dial-cat="' + cat.id + '" style="--a:' + (i * 360 / n * dialSign()) + 'deg" aria-label="' + esc(cat[lang()]) + '">' + pic(cat.img) + '</button>').join('') +
+        '</div></div></div>';
     }
   };
+
+  /* ---------- look G: the tray ----------
+     The sections sit on a brass tray that turns like the one in the middle of a family table.
+     dialK counts turns without wrapping, so going on from the last section keeps turning forward. */
+  const dialIdx = () => ((dialK % D.cats.length) + D.cats.length) % D.cats.length;
+  const dialSign = () => (lang() === 'ar' ? -1 : 1);
+  const dialRot = (k) => -k * (360 / D.cats.length) * dialSign();
+  function gTitle(c) {
+    const word = c[lang() === 'ar' ? 'sar' : 'sen'];
+    const count = D.products.filter((p) => p.cat === c.id).length;
+    const size = Math.max(36, Math.min(68, Math.floor(318 / (Array.from(word).length * 0.45))));
+    return '<h1 class="g-word" style="font-size:' + size + 'px">' + word + '</h1>' +
+      '<button type="button" class="g-all" data-go="cat/' + c.id + '">' + t('seeAllN')(count) + '</button>';
+  }
+  function gStage(c) {
+    const items = D.products.filter((p) => p.cat === c.id && !p.nopic).sort((a, b) => (b.pop || 0) - (a.pop || 0));
+    const deco = items.slice(3, 5).map((p, i) => '<span class="g-deco g-d' + i + '" style="--d:' + (i + 3) + '" aria-hidden="true">' + pic(p.id) + '</span>').join('');
+    return '<div class="g-set">' + deco + items.slice(0, 3).map((p, i) =>
+      '<div class="g-fl g-f' + i + '" style="--d:' + i + '">' +
+      '<button type="button" class="g-pic" data-open="' + p.id + '" aria-label="' + esc(nm(p)) + '">' + pic(p.id) +
+      '<span class="g-price">' + lbp(p.usd) + ' <i>' + cur() + '</i></span></button>' +
+      '<em class="g-name">' + nm(p) + '</em>' +
+      '<span class="pc-ctl" data-ctl="' + p.id + '">' + ctl(p) + '</span></div>').join('') + '</div>';
+  }
+  /* Turn the tray to step k and redraw only what the turn changes. */
+  function spin(k) {
+    dialK = k;
+    const wheel = document.getElementById('gWheel');
+    if (!wheel) { return; }
+    const c = D.cats[dialIdx()];
+    app.style.setProperty('--cloth', c.tint);
+    wheel.classList.remove('dragging');
+    wheel.style.setProperty('--rot', dialRot(dialK) + 'deg');
+    wheel.querySelectorAll('.g-seat').forEach((seat, i) => seat.classList.toggle('on', i === dialIdx()));
+    document.getElementById('gTitle').innerHTML = gTitle(c);
+    document.getElementById('gStage').innerHTML = gStage(c);
+  }
+  /* The picture of what was just added flies into the basket. */
+  function fly(from) {
+    if (S.look !== 'g' || tabEl.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+    const holder = from.closest('.pc, .g-fl, .deal, .sheet');
+    const src = holder && holder.querySelector('img');
+    const cart = tabEl.querySelector('.is-cart');
+    if (!src || !cart) { return; }
+    const box = app.getBoundingClientRect();
+    const a = src.getBoundingClientRect();
+    const b = cart.getBoundingClientRect();
+    const ghost = document.createElement('img');
+    ghost.src = src.currentSrc || src.src;
+    ghost.alt = '';
+    ghost.className = 'g-ghost';
+    ghost.style.cssText = 'left:' + (a.left - box.left) + 'px;top:' + (a.top - box.top) + 'px;width:' + a.width + 'px;height:' + a.height + 'px';
+    app.appendChild(ghost);
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+    const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+    ghost.animate([
+      { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: 'translate(' + dx * 0.4 + 'px, ' + (dy * 0.2 - 46) + 'px) scale(.72) rotate(-12deg)', opacity: 1, offset: 0.42 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.12) rotate(22deg)', opacity: 0.55 }
+    ], { duration: 700, easing: 'cubic-bezier(.3, .6, .4, 1)' }).onfinish = () => {
+      ghost.remove();
+      const now = tabEl.querySelector('.is-cart');
+      if (now) { now.classList.remove('hit'); void now.offsetWidth; now.classList.add('hit'); }
+    };
+  }
 
   /* ---------- the other screens ---------- */
   function vWelcome() {
@@ -507,6 +594,10 @@
     app.classList.toggle('no-tab', hide);
     const on = activeTab();
     const count = cartIds().length;
+    // where the sliding marker of look G sits
+    tabEl.style.setProperty('--n', look.tabs.length);
+    tabEl.style.setProperty('--i', Math.max(look.tabs.indexOf(on), 0));
+    tabEl.classList.toggle('no-on', look.tabs.indexOf(on) < 0);
     tabEl.setAttribute('aria-label', t('nav'));
     tabEl.innerHTML = look.tabs.map((id) => '<button type="button" data-tab="' + id + '" class="' + (id === on ? 'on' : '') + (id === 'cart' ? ' is-cart' : '') + '"' + (id === on ? ' aria-current="page"' : '') + '>' +
       '<span class="ic">' + I[TAB_ICON[id]] + (id === 'cart' ? '<i class="badge" id="badge"' + (count ? '' : ' hidden') + '>' + count + '</i>' : '') + '</span>' +
@@ -534,6 +625,8 @@
     app.setAttribute('data-route', route.split('/')[0]);
     app.scrollTop = 0;
     view.innerHTML = body();
+    // look G: the page takes the colour of the section it shows, like a change of tablecloth
+    app.style.setProperty('--cloth', route === 'home' ? D.cats[dialIdx()].tint : route.indexOf('cat/') === 0 && CAT[route.slice(4)] ? CAT[route.slice(4)].tint : '#fff3cf');
     drawTab();
     view.scrollTop = top;
     if (keepScroll !== true) {
@@ -615,6 +708,7 @@
     sheet = next;
     sheetEl.innerHTML = sheetHtml();
     sheetEl.scrollTop = 0;
+    sheetEl.classList.add('fresh');
     app.classList.add('sheet-open');
     sheetEl.focus({ preventScroll: true });
   }
@@ -625,6 +719,7 @@
   }
   function redrawSheet() {
     const top = sheetEl.scrollTop;
+    sheetEl.classList.remove('fresh');
     sheetEl.innerHTML = sheetHtml();
     sheetEl.scrollTop = top;
   }
@@ -668,14 +763,23 @@
      shopper's finger (the look's name on #app is data-look, its buttons are data-set-look). */
   const ATTRS = ['data-go', 'data-back', 'data-tab', 'data-open', 'data-add', 'data-inc', 'data-dec', 'data-lang', 'data-pick-lang', 'data-toggle-lang',
     'data-set-look', 'data-close', 'data-qty', 'data-sinc', 'data-sdec', 'data-opt', 'data-commit', 'data-mode', 'data-when', 'data-usual', 'data-help',
-    'data-copy', 'data-restart', 'data-filter', 'data-send', 'data-like'];
+    'data-copy', 'data-restart', 'data-filter', 'data-send', 'data-like', 'data-dial', 'data-dial-step'];
   document.addEventListener('click', (event) => {
     const el = event.target.closest(ATTRS.map((a) => '[' + a + ']').join(','));
     if (!el) { return; }
     const has = (a) => el.hasAttribute(a);
     const val = (a) => el.getAttribute(a);
 
-    if (has('data-add')) { const p = P[val('data-add')]; setQty(p.id, firstOf(p)); sync(p.id, 'data-inc'); toast(t('added')); return; }
+    if (has('data-add')) { const p = P[val('data-add')]; fly(el); setQty(p.id, firstOf(p)); sync(p.id, 'data-inc'); toast(t('added')); return; }
+    if (has('data-dial')) {
+      if (justDragged) { return; }
+      const seat = Number(val('data-dial'));
+      const n = D.cats.length;
+      if (seat === dialIdx()) { go('cat/' + D.cats[seat].id); return; }
+      spin(dialK + ((seat - dialIdx() + n + n / 2) % n) - n / 2);   // the shorter way round
+      return;
+    }
+    if (has('data-dial-step')) { spin(dialK + Number(val('data-dial-step'))); return; }
     if (has('data-inc')) { const p = P[val('data-inc')]; setQty(p.id, qty(p.id) + stepOf(p)); sync(p.id, 'data-inc'); return; }
     if (has('data-dec')) { const p = P[val('data-dec')]; setQty(p.id, qty(p.id) - stepOf(p)); sync(p.id, 'data-dec'); return; }
     if (has('data-open')) {
@@ -692,6 +796,7 @@
     if (has('data-commit')) {
       const id = sheet.id;
       setQty(id, sheet.q, { opts: sheet.opts, note: sheet.note });
+      fly(el);
       closeSheet();
       sync(id);
       toast(t('added'));
@@ -752,9 +857,42 @@
     if (link) { link.href = WA + encodeURIComponent(message()); }
   });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && sheet) { closeSheet(); } });
+
+  /* Look G. Where the finger went down: the next screen opens out from that point. */
+  app.addEventListener('pointerdown', (event) => {
+    const box = app.getBoundingClientRect();
+    app.style.setProperty('--tx', (event.clientX - box.left) + 'px');
+    app.style.setProperty('--ty', (event.clientY - box.top) + 'px');
+    if (event.target.closest('.g-zone')) { drag = { x: event.clientX, moved: false, rot: dialRot(dialK) }; }
+  }, true);
+  /* Look G. Dragging sideways turns the tray; letting go settles it on the nearest section. */
+  window.addEventListener('pointermove', (event) => {
+    if (!drag) { return; }
+    const dx = event.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 7) { return; }
+    const wheel = document.getElementById('gWheel');
+    if (!wheel) { drag = null; return; }
+    drag.moved = true;
+    drag.rot = dialRot(dialK) + dx * 0.229;   // degrees per pixel at the rim: 180 / (pi * 250)
+    wheel.classList.add('dragging');
+    wheel.style.setProperty('--rot', drag.rot + 'deg');
+  });
+  const endDrag = () => {
+    if (!drag) { return; }
+    if (drag.moved) {
+      justDragged = true;
+      setTimeout(() => { justDragged = false; }, 60);
+      spin(Math.round(-drag.rot / (360 / D.cats.length) * dialSign()));
+    }
+    drag = null;
+  };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  // A picture on the tray must not be picked up by the browser's own drag: that would cancel the turn.
+  app.addEventListener('dragstart', (event) => { if (event.target.closest('.g-home')) { event.preventDefault(); } });
   window.addEventListener('hashchange', readHash);
   function readHash() {
-    const hit = /^#look-([a-f])$/.exec(location.hash);
+    const hit = /^#look-([a-g])$/.exec(location.hash);
     if (hit && hit[1] !== S.look) { setLook(hit[1]); }
   }
 
@@ -763,7 +901,7 @@
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
     adopt(kept && kept.S ? kept.S : saved);
-    const hit = /^#look-([a-f])$/.exec(location.hash);
+    const hit = /^#look-([a-g])$/.exec(location.hash);
     if (hit) { S.look = hit[1]; }
     setLook(S.look, true);
     route = S.lang ? ((kept && kept.route) || 'home') : 'welcome';

@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || path.join(os.homed
 const EXE = process.env.PLAYWRIGHT_BROWSER || path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell');
 const ROOT = path.resolve(__dirname, '..');
 const out = process.argv[2];
-const looks = (process.argv[3] || 'abcdef').split('');
+const looks = (process.argv[3] || 'abcdefg').split('');
 const langs = (process.argv[4] || 'en,ar').split(',');
 const url = 'file://' + ROOT + '/index.html';
 
@@ -21,7 +21,7 @@ const check = () => {
   document.querySelectorAll(roots.map(r => r + ' *').join(',')).forEach(el => {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const sc = el.closest('.plist.rail, .chips, .cats.home, .a-offer, .d-arch, .f-media, .usual-pics');
+    const sc = el.closest('.plist.rail, .chips, .cats.home, .a-offer, .d-arch, .f-media, .usual-pics, .g-zone');
     if (sc && sc !== el) { const cs = getComputedStyle(sc); if (cs.overflowX !== 'visible' || cs.overflow !== 'visible') return; }
     if (getComputedStyle(el).position === 'absolute' && (r.width <= 2 || r.height <= 2)) return;
     if (r.left < app.left - 1.5 || r.right > app.right + 1.5) bad.push('outside: ' + el.tagName + '.' + String(el.className).slice(0, 30) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
@@ -51,13 +51,22 @@ const check = () => {
     await page.evaluate(() => document.fonts.ready);
     let n = 0;
     const snap = async (name) => {
-      await page.waitForTimeout(450);
+      await page.waitForTimeout(look === 'g' ? 1150 : 450);   // look G opens a screen with a longer motion
       const bad = await page.evaluate(check);
       if (bad.length) errs.push(name + ': ' + bad.join(' | '));
       await page.screenshot({ path: `${out}/${key}-${String(++n).padStart(2, '0')}-${name}.png` });
     };
     // real taps and key presses: a direct fill hides fields that cannot take the cursor
     const typeIn = async (sel, text) => { await page.click(sel); await page.keyboard.type(text, { delay: 15 }); };
+    // Most looks link to a section from the home screen; on look G the tray is turned to it first.
+    const openCat = async (id) => {
+      const direct = await page.$('#view [data-go="cat/' + id + '"]');
+      if (!direct) {
+        await page.evaluate((id) => document.querySelector('#view [data-dial-cat="' + id + '"]').click(), id);
+        await page.waitForTimeout(1000);
+      }
+      await page.evaluate((id) => document.querySelector('#view [data-go="cat/' + id + '"]').click(), id);
+    };
     const scroll = (y) => page.evaluate((y) => { document.getElementById('view').scrollTop = y; }, y);
     await snap('welcome');
     await page.click(`[data-pick-lang="${lang}"]`);
@@ -65,14 +74,14 @@ const check = () => {
     await scroll(560); await snap('home2');
     await scroll(99999); await snap('home3');
     // sections page, then the vegetables section
-    await page.evaluate(() => document.querySelector('[data-go="cat/veg"]').click());
+    await openCat('veg');
     await snap('cat');
     await page.click('[data-add="tomatoes"]');
     await page.click('[data-inc="tomatoes"]');
     await page.click('[data-add="cucumber"]');
     await snap('cat-added');
     await page.click('[data-back]');
-    await page.evaluate(() => document.querySelector('[data-go="cat/meat"]').click());
+    await openCat('meat');
     await snap('meat');
     await page.click('[data-open="minced-beef"]');
     await snap('sheet');
@@ -112,7 +121,7 @@ const check = () => {
     if (hasSections) { await page.click('[data-tab="sections"]'); await snap('sections'); }
     // a new section, and a whole fish with its preparation choices
     await page.click('[data-tab="home"]');
-    await page.evaluate(() => document.querySelector('[data-go="cat/fish"]').click());
+    await openCat('fish');
     await snap('fish');
     await page.click('[data-open="sea-bass"]');
     await snap('fish-sheet');
