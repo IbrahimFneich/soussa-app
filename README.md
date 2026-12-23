@@ -3,7 +3,8 @@
 A clickable prototype of a shopping app for Soussa Fresh Market, a Lebanese market: groceries, vegetables, the butcher, chicken, fish, dairy and more. It is a prototype, not the market's live shop: the products and prices are samples.
 
 - Prototype: https://ibrahimfneich.github.io/soussa-app/
-- The six looks side by side: https://ibrahimfneich.github.io/soussa-app/looks.html
+- The first six looks side by side: https://ibrahimfneich.github.io/soussa-app/looks.html
+- The seventh look, the tray: https://ibrahimfneich.github.io/soussa-app/#look-g
 
 ## What it does
 
@@ -11,7 +12,8 @@ A clickable prototype of a shopping app for Soussa Fresh Market, a Lebanese mark
 - 12 sections and 169 sample products, with search in both languages.
 - A product opens as a sheet: weight in 250 g or 500 g steps, the butcher's cut or the fish counter's preparation, and a note.
 - The basket becomes a ready WhatsApp message. Nothing is ordered until the shopper presses send in WhatsApp.
-- Six looks (A to F) share every screen. Switch on the welcome screen, in the Account tab, beside the phone on a wide screen, or with `#look-a` to `#look-f` at the end of the address.
+- Seven looks (A to G) share every screen. Switch on the welcome screen, in the Account tab, beside the phone on a wide screen, or with `#look-a` to `#look-g` at the end of the address.
+- Look G, "The tray", is the one that moves: the sections sit on a brass tray that turns under the thumb, the page takes the colour of the section on show, a screen opens out from the point that was tapped, and the picture of what was added flies into the basket. With "reduce motion" on, all of that is still.
 
 ## What is real and what is a stand-in
 
@@ -28,7 +30,7 @@ Replace the stand-ins with the market's own photos, prices and number before any
 | File | What it is |
 |:--|:--|
 | `index.html`, `app.css`, `app.js` | The prototype. No build step, no framework. |
-| `looks.html`, `looks.css`, `looks.js` | The six looks board. |
+| `looks.html`, `looks.css`, `looks.js` | The board of the first six looks. |
 | `data.js` | The sample catalogue, written by `tools/build_catalog.py`. |
 | `img/p/` | One picture per product. |
 | `tools/build_catalog.py` | Rebuilds `data.js` and the pictures: `python3 -I tools/build_catalog.py <a cache folder>`. Needs Pillow and `cwebp`. |

@@ -268,8 +268,9 @@ body { background: var(--wall); color: var(--wall-ink); font-family: var(--ui); 
 .usual { display: grid; gap: 10px; }
 .usual-pics { display: flex; gap: 8px; }
 .usual-pics span { width: 54px; height: 54px; padding: 7px; border-radius: var(--r-sm); background: var(--tint); }
-.lk-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.lk { width: 46px; height: 46px; border-radius: 50%; background: var(--soft); box-shadow: inset 0 0 0 1.5px var(--line); font-family: var(--ui); font-weight: 800; }
+.lk-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.me .lk-row { justify-content: flex-start; }
+.lk { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); box-shadow: inset 0 0 0 1.5px var(--line); font-family: var(--ui); font-weight: 800; }
 .lk[aria-pressed="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
 .proto .fine { margin-block: 12px 14px; }
 
@@ -472,7 +473,7 @@ body { background: var(--wall); color: var(--wall-ink); font-family: var(--ui); 
 .app[data-look="d"] .deal-tag { background: var(--on-offer); color: var(--primary); }
 .app[data-look="d"] .deal-ctl .add, .app[data-look="d"] .deal-ctl .stp { background: var(--on-offer); color: var(--primary); }
 .app[data-look="d"] .tab { inset-inline: 16px; bottom: 14px; align-items: center; padding: 6px; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 14px 30px -14px rgba(23, 56, 42, .5); }
-.app[data-look="d"] .tab em, .app[data-look="f"] .tab em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app[data-look="d"] .tab em, .app[data-look="f"] .tab em, .app[data-look="g"] .tab em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app[data-look="d"] .tab button { min-height: 50px; }
 .app[data-look="d"] .tab .is-cart .ic { width: 54px; height: 54px; margin-block: -8px; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
 .app[data-look="d"] .badge { top: -2px; }
@@ -552,7 +553,129 @@ body { background: var(--wall); color: var(--wall-ink); font-family: var(--ui); 
 .app[data-look="f"] .tab .on { color: var(--ink); }
 .app[data-look="f"] .tab svg { width: 27px; height: 27px; }
 
+/* ================= G · The tray =================
+   The one loud thing is a brass tray of sections that turns. Around it the screens stay quiet:
+   the page takes the colour of the section on show, and motion only answers what the shopper does. */
+.app[data-look="g"] {
+  --bg: var(--cloth, #fff3cf); --soft: #fff; --ink: #1d2420; --mute: #555b51; --line: rgba(29, 36, 32, .14); --field: rgba(29, 36, 32, .42);
+  --primary: #dc1f29; --accent: #c2161f; --offer: #ffd23f; --on-offer: #1d2420;
+  --brass: #d9a93a; --brass-deep: #b3831c; --brass-light: #f6dd96;
+  --r: 30px; --r-sm: 20px; --r-sheet: 40px;
+  --font: "Rubik", var(--ui); --display: "Rakkas", "Rubik", var(--ui); --w-h: 400; --w-b: 700;
+  --fs-h: 27px; --fs-title: 36px; --tabh: 84px;
+  transition: background-color .6s ease;
+  container: gapp / size;
+}
+/* A short screen (a small phone with the browser's bars showing): less tray, smaller word, smaller produce. */
+@container gapp (max-height: 620px) {
+  .g-word { font-size: 46px !important; }
+  .g-zone { height: 178px; }
+  .g-stage { min-height: 196px; }
+  .g-f0 { --w: 38%; inset-inline-start: 31%; }
+  .g-f1, .g-f2 { --w: 26%; }
+  .g-fl .add { width: 36px; height: 36px; }
+  .g-fl .stp { height: 36px; }
+}
+.app[data-look="g"] .bar, .app[data-look="g"] .foot { transition: background-color .6s ease; }
+.app[data-look="g"] .bar h1 { line-height: 1.05; }
+
+/* home: one fixed picture, centred */
+.app[data-look="g"][data-route="home"] .view { padding-bottom: 0; overflow: hidden; }
+.app[data-look="g"] .home { height: 100%; }
+.g-home { height: 100%; display: flex; flex-direction: column; }
+.g-top { display: flex; align-items: center; gap: 10px; padding: 16px 18px 0; }
+.g-logo { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; }
+.g-top b { flex: 1; font-family: var(--display); font-size: 27px; font-weight: 400; line-height: 1; color: var(--accent); }
+.app .g-ic, .app[data-look="g"] .lang { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; font-size: 14px; font-weight: 700; }
+.g-title { display: grid; justify-items: center; gap: 8px; padding: 4px 18px 0; text-align: center; }
+.g-word { font-family: var(--display); font-weight: 400; line-height: 1.08; white-space: nowrap; animation: g-roll .6s cubic-bezier(.2, 1.2, .3, 1) both; }
+.app .g-all { min-height: 40px; padding: 4px 18px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; }
+.g-stage { flex: 1; min-height: 240px; margin: 6px 18px 0; display: grid; align-items: end; }
+.g-set { position: relative; height: min(100%, 290px); }
+.g-home img { -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.g-fl { position: absolute; display: grid; justify-items: center; width: var(--w); animation: g-pop .6s cubic-bezier(.2, 1.3, .4, 1) both, g-bob 4.6s ease-in-out infinite alternate; animation-delay: calc(var(--d) * 90ms), calc(var(--d) * -1.4s); }
+.g-f0 { --w: 44%; inset-inline-start: 28%; top: 0; }
+.g-f1 { --w: 29%; inset-inline-start: 0; top: 30%; }
+.g-f2 { --w: 29%; inset-inline-end: 0; top: 24%; }
+.app .g-pic { position: relative; display: block; width: 100%; }
+.g-pic img { width: 100%; }
+.g-price { position: absolute; top: 4%; inset-inline-end: -8%; padding: 3px 9px; border-radius: 999px; background: var(--offer); color: var(--ink); font-size: 12.5px; font-weight: 700; white-space: nowrap; rotate: 6deg; }
+.app[dir="rtl"] .g-price { rotate: -6deg; }
+.g-price i { font-size: 10px; }
+.g-name { max-width: 118%; margin-top: 2px; font-size: 14px; font-weight: 700; line-height: 1.15; text-align: center; text-wrap: balance; }
+.g-fl .pc-ctl { grid-area: auto; align-self: auto; justify-self: center; margin: 5px 0 0; }
+.g-fl .add { width: 40px; height: 40px; }
+.g-fl .stp { height: 40px; }
+.g-fl .stp button { width: 34px; }
+.g-deco { position: absolute; pointer-events: none; animation: g-pop .6s cubic-bezier(.2, 1.3, .4, 1) both, g-bob 6s ease-in-out infinite alternate; animation-delay: calc(var(--d) * 90ms), calc(var(--d) * -1.1s); }
+.g-d0 { width: 16%; inset-inline-start: 8%; top: 3%; rotate: -16deg; }
+.g-d1 { width: 18%; inset-inline-end: 7%; top: 0; rotate: 14deg; }
+@keyframes g-pop { from { opacity: 0; scale: .4; } }
+@keyframes g-bob { from { translate: 0 0; } to { translate: 0 -9px; } }
+@keyframes g-roll { from { opacity: 0; translate: 0 45%; rotate: -4deg; } }
+
+/* the tray */
+.g-zone { position: relative; flex: none; height: 212px; overflow: hidden; touch-action: pan-y; cursor: grab; }
+.g-wheel { --r: 250px; position: absolute; left: 50%; top: 14px; width: 600px; height: 600px; margin-left: -300px; border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 26px, rgba(110, 72, 8, .2) 26px 27px), radial-gradient(circle at 38% 12%, var(--brass-light), var(--brass) 38%, var(--brass-deep));
+  box-shadow: inset 0 0 0 5px #edc968, inset 0 0 0 7px rgba(110, 72, 8, .35), 0 -10px 30px -12px rgba(90, 60, 0, .45);
+  transform: rotate(var(--rot)); transition: transform .8s cubic-bezier(.2, 1.15, .3, 1); will-change: transform; }
+.g-wheel.dragging { transition: none; }
+.app .g-seat { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; padding: 9px; border-radius: 50%; background: #fff;
+  box-shadow: inset 0 0 0 3px #f3ede0, 0 4px 8px -2px rgba(80, 50, 0, .45);
+  transform: rotate(var(--a)) translateY(calc(var(--r) * -1)); transition: transform .35s ease, box-shadow .35s ease; }
+.app .g-seat.on { transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(1.2); box-shadow: inset 0 0 0 3px var(--ink), 0 6px 12px -2px rgba(80, 50, 0, .5); }
+.g-pin { position: absolute; z-index: 2; left: 50%; top: 1px; width: 16px; height: 16px; margin-left: -8px; border-radius: 4px; background: var(--ink); rotate: 45deg; }
+.app .g-step { position: absolute; z-index: 2; top: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
+.g-prev { inset-inline-start: 16px; }
+.g-next { inset-inline-end: 16px; }
+
+/* the dock: a marker slides to the tab in use */
+.app[data-look="g"] .tab { inset-inline: 14px; bottom: 12px; padding: 6px; border: 0; border-radius: 999px; background: var(--ink); color: #b9c0b6; box-shadow: 0 14px 28px -14px rgba(20, 30, 20, .7); }
+.app[data-look="g"] .tab::before { content: ""; position: absolute; top: 6px; bottom: 6px; width: calc((100% - 12px) / var(--n, 5)); inset-inline-start: calc(6px + var(--i, 0) * (100% - 12px) / var(--n, 5)); border-radius: 999px; background: var(--offer); transition: inset-inline-start .5s cubic-bezier(.3, 1.35, .5, 1), opacity .2s ease; }
+.app[data-look="g"] .tab.no-on::before { opacity: 0; }
+.app[data-look="g"] .tab button { position: relative; min-height: 52px; }
+.app[data-look="g"] .tab .on { color: var(--ink); }
+.app[data-look="g"] .tab .hit .ic { animation: bump .45s ease; }
+.g-ghost { position: absolute; z-index: 9; pointer-events: none; }
+/* On the home screen the flying picture and the basket count already say "added"; the note would sit on the tray. Still read out. */
+.app[data-look="g"][data-route="home"] .toast { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* the other screens */
+.app[data-look="g"] .view.in-fwd { animation: g-iris .6s cubic-bezier(.3, .7, .2, 1); }
+.app[data-look="g"] .view.in-back { animation: g-back .35s ease; }
+@keyframes g-iris { from { clip-path: circle(0 at var(--tx, 50%) var(--ty, 60%)); } to { clip-path: circle(150% at var(--tx, 50%) var(--ty, 60%)); } }
+@keyframes g-back { from { opacity: 0; scale: .96; } }
+@keyframes g-rise { from { opacity: 0; translate: 0 26px; scale: .9; } }
+.app[data-look="g"] .plist { gap: 22px 14px; }
+.app[data-look="g"] .plist .pc { animation: g-rise .5s cubic-bezier(.2, 1.1, .3, 1) both; animation-delay: calc(min(var(--i, 0), 9) * 40ms); }
+.app[data-look="g"] #results .pc { animation: none; }
+.app[data-look="g"] .pc-well { padding: 17%; background: #fff; border-radius: 58% 42% 52% 48% / 46% 54% 46% 54%; rotate: -2deg; }
+.app[data-look="g"] .pc:nth-child(even) .pc-well { border-radius: 44% 56% 46% 54% / 56% 44% 56% 44%; rotate: 2deg; }
+.app[data-look="g"] .pc:nth-child(3n) .pc-well { border-radius: 52% 48% 60% 40% / 50% 58% 42% 50%; }
+.app[data-look="g"] .chip { background: #fff; box-shadow: none; }
+.app[data-look="g"] .chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.app[data-look="g"] .lk { background: #fff; box-shadow: none; }
+.app[data-look="g"] .lk[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.app[data-look="g"] .cats.page .cat { background: #fff; border-radius: 34px; }
+.app[data-look="g"] .cats.page .cat-well { padding: 9px; border-radius: 50%; background: var(--tint); }
+.app[data-look="g"] .line-well, .app[data-look="g"] .usual-pics span { border-radius: 50%; background: #fff; }
+.app[data-look="g"] .tot { background: var(--ink); color: #fff; }
+.app[data-look="g"] .tot small { color: #c5ccc2; }
+.app[data-look="g"] .deal-big { font-family: var(--display); font-weight: 400; }
+.app[data-look="g"] .toast { color: #fff; }
+/* The calligraphic face is for big words only; small headings stay in the plain one so they read at a glance. */
+.app[data-look="g"] .form h2, .app[data-look="g"] .me h2, .app[data-look="g"] .sh-body h3, .app[data-look="g"] .cats.page em { font-family: var(--font); font-weight: 700; }
+.app[data-look="g"] .sheet { background: #fff; }
+.app[data-look="g"] .sh-x { background: #fff; }
+.app[data-look="g"] .sh-hero { border-radius: 46% 54% 50% 50% / 56% 44% 56% 44%; }
+.app[data-look="g"] .sheet.fresh .sh-hero img { animation: g-pop .6s .12s cubic-bezier(.2, 1.3, .4, 1) both; }
+.app[data-look="g"] .sheet .foot { background: #fff; }
+
 @media (prefers-reduced-motion: reduce) {
   .view.in-fwd, .view.in-back, .view.in-fade, .stp, .sent-ic, .badge.bump { animation: none; }
   .sheet, .sheet-open .sheet, .scrim, .toast, .app button, .pc-well img { transition: none; }
+  .app[data-look="g"] .view.in-fwd, .app[data-look="g"] .view.in-back, .app[data-look="g"] .plist .pc, .app[data-look="g"] .sheet.fresh .sh-hero img,
+  .g-word, .g-fl, .g-deco, .app[data-look="g"] .tab .hit .ic { animation: none; }
+  .app[data-look="g"], .app[data-look="g"] .bar, .app[data-look="g"] .foot, .g-wheel, .app .g-seat, .app[data-look="g"] .tab::before { transition: none; }
 }
