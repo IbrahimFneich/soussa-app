@@ -1,6 +1,8 @@
-/* Soussa Fresh Market app prototype.
-   One small state object, one render per screen, six looks that share the
-   same screens. The order leaves the app as a ready WhatsApp message. */
+/* Soussa Fresh Market app.
+   One small state object, one render per screen, seven looks that share the
+   same screens. The order leaves the app as a ready WhatsApp message, and
+   everything the shopper builds (basket, details, orders, saved products)
+   stays on her device. */
 (function () {
   'use strict';
 
@@ -10,7 +12,16 @@
   const CAT = {};
   D.cats.forEach((c) => { CAT[c.id] = c; });
   const KEY = 'soussa-app-v1';
-  const WA = 'https://wa.me/?text='; // the market's number goes after wa.me/ once known
+  /* The market's own facts come from config.js. Every one of them may be empty: without a number
+     WhatsApp asks the shopper which chat to send to, and without areas the market confirms the fee. */
+  const C = Object.assign({ demo: true, whatsapp: '', phone: '', instagram: '', minOrderUsd: 0, areas: [], hours: null }, window.SOUSSA_CONFIG || {});
+  const WA = 'https://wa.me/' + String(C.whatsapp || '').replace(/\D/g, '') + '?text=';
+  const ZONE = {};
+  (C.areas || []).forEach((area) => { ZONE[area.id] = area; });
+  const KEEP_ORDERS = 30;
+  /* A part of today can be chosen until this hour. Parts of the day, not clock hours: the market's
+     hours are not known to the app, and the market confirms the time when it answers. */
+  const PARTS = [['am', 10], ['pm', 14], ['eve', 18]];
 
   const LOOKS = [
     { id: 'a', name: 'Soft and friendly', tabs: ['home', 'sections', 'offers', 'cart', 'me'],
@@ -33,7 +44,7 @@
   /* ---------- words ---------- */
   const STR = {
     en: {
-      nav: 'Main', back: 'Back', close: 'Close', deliver: 'Delivery today', slot: '4 – 6 pm', homeAddr: 'Home',
+      nav: 'Main', back: 'Back', close: 'Close', deliver: 'Next delivery', homeAddr: 'Home',
       hello: 'Welcome', cooking: 'What’s cooking today?', search: 'Search tomatoes, kafta, bread…',
       searchTitle: 'Search', searchNone: 'Nothing found. Try another word.', popular: 'Most ordered',
       shopOffers: 'See the offers', sections: 'Sections', seeAll: 'See all', fresh: 'Fresh today',
@@ -45,33 +56,56 @@
       still: 'Offers are still going. Don’t miss out.', sixFor: '6 pieces for 100,000 L.L',
       until: 'until Sunday', weekOffers: 'This week’s offers', all: 'All', onOffer: 'On offer',
       call: 'Call to order', usual: 'My usual basket', usualSub: 'Your last order, one tap to reorder',
-      usualNone: 'Your last order will appear here, ready to send again.', orderAgain: 'Add all to the basket',
-      usualAdded: 'Your usual basket was added', noUsual: 'No past order yet',
+      orderAgain: 'Add all to the basket',
+      noUsual: 'No past order yet',
       orderCut: 'Choose the cut', fromMarket: 'Fresh from the market, to your kitchen.',
       langName: 'العربية', langShort: 'ع', switchLang: 'Switch to Arabic', like: 'Save',
       basketTitle: 'Basket', emptyBasket: 'The basket is empty',
       emptySub: 'Add what you need, then send the order to the market on WhatsApp.', startShopping: 'Start shopping',
       estTotal: 'Estimated total', estNote: 'Weighed items can vary a little. The market confirms the final total.',
       cont: 'Continue', orderTitle: 'Order details', receive: 'How do you want it?', delivery: 'Delivery',
-      pickup: 'Pick up at the market', when: 'When?', asap: 'As soon as possible', t1: 'Today, 4 – 6 pm',
-      t2: 'Today, 6 – 8 pm', t3: 'Tomorrow morning', name: 'Name', area: 'Area and address',
-      areaPh: 'Street, building, floor', pay: 'Payment', cod: 'Cash on delivery, in L.L or $',
-      codPickup: 'Pay at the market, in L.L or $', sendWa: 'Send the order on WhatsApp',
+      pickup: 'Pick up at the market', when: 'When?', asap: 'As soon as possible',
+      d0am: 'This morning', d0pm: 'This afternoon', d0eve: 'This evening',
+      d1am: 'Tomorrow morning', d1pm: 'Tomorrow afternoon', d1eve: 'Tomorrow evening',
+      closedNow: (hour) => 'The market is closed now. It prepares your order when it opens at ' + hour + '.',
+      name: 'Name', phone: 'Phone (optional)', phonePh: '03 123 456',
+      zone: 'Area', zonePick: 'Choose your area', address: 'Address', area: 'Area and address',
+      areaPh: 'Street, building, floor', miss: 'If something is not available',
+      m_call: 'Call me', m_swap: 'Replace it with something similar', m_skip: 'Leave it out',
+      orderNote: 'Note for the order (optional)', orderNotePh: 'For example: ring the bell twice',
+      pay: 'Payment', codShort: 'Cash on delivery', codPickShort: 'Cash at the market', p_lbp: 'In L.L', p_usd: 'In dollars',
+      subtotal: 'Products', deliveryFee: 'Delivery', feeAsk: 'The market confirms the fee', free: 'Free',
+      minNeed: (from, more) => 'Delivery starts from ' + from + ' L.L. Add ' + more + ' L.L more, or choose pick-up.',
+      errName: 'Write your name', errPhone: 'This number looks too short', errZone: 'Choose your area',
+      errAddr: 'Write the address for the delivery', fixFirst: 'Complete the marked fields first',
+      sendWa: 'Send the order on WhatsApp',
       sentTitle: 'The order is ready in WhatsApp',
       sentSub: 'Press send there. The market replies to confirm the total and the time.',
       openWaAgain: 'Open WhatsApp again', copyMsg: 'Copy the message', copied: 'Copied', copyFail: 'Could not copy. Select the text instead.',
       backHome: 'Back to home', msgNew: 'New order', msgReceive: 'Receive', msgAddress: 'Address', msgNote: 'Note',
+      msgPhone: 'Phone', msgMiss: 'If something is not available', msgOrderNote: 'Order note',
+      orderNo: 'Order', orders: 'My orders', ordersNone: 'Orders you send appear here.', sentWa: 'Sent on WhatsApp',
+      sendAgain: 'Send it again on WhatsApp', someGone: 'Added. Some products are no longer sold and were left out.',
+      saved: 'Saved', savedNone: 'Tap the heart on a product to keep it here.', unsave: 'Remove from saved',
+      savedToast: 'Saved', unsavedToast: 'Removed from saved',
+      recent: 'Recent searches', clear: 'Clear',
+      install: 'Install the app', installSub: 'It opens like any app and keeps working without internet.',
+      installBtn: 'Add to the home screen', installIos: 'In Safari, tap the Share button, then “Add to Home Screen”.',
+      offline: 'No internet. The basket still works.',
+      hoursTitle: 'Opening hours', hoursLine: (open, close) => 'Every day, ' + open + ' to ' + close,
+      clearData: 'Delete my data from this device',
+      clearTwice: 'Tap again to delete the basket, your details, orders and saved products',
       language: 'Language', details: 'Your details', help: 'Help', waMarket: 'WhatsApp the market',
       callMarket: 'Call the market', phoneSoon: 'Number to be added', look: 'Prototype look',
       about: 'This is a prototype with sample products and prices. The basket and your details stay on this device, and no order is sent until you press send in WhatsApp.',
-      restart: 'Start again from the welcome screen', howMuch: 'How much?', noteMeat: 'Note for the butcher',
+      howMuch: 'How much?', noteMeat: 'Note for the butcher',
       noteAny: 'Note (optional)', notePh: 'For example: ripe, for salad', notePhMeat: 'For example: no fat, in two bags',
       total: 'Total', added: 'Added to the basket', items: (n) => (n === 1 ? '1 item' : n + ' items'),
       seeAllN: (n) => 'See all ' + n, prevSec: 'Previous section', nextSec: 'Next section',
       helpHi: 'Hello, I have a question about my order.'
     },
     ar: {
-      nav: 'الرئيسية', back: 'رجوع', close: 'إغلاق', deliver: 'التوصيل اليوم', slot: '4 – 6 مساءً', homeAddr: 'البيت',
+      nav: 'الرئيسية', back: 'رجوع', close: 'إغلاق', deliver: 'أقرب توصيل', homeAddr: 'البيت',
       hello: 'أهلا وسهلا', cooking: 'شو طابخين اليوم؟', search: 'بحث: بندورة، كفتة، خبز…',
       searchTitle: 'بحث', searchNone: 'لا نتائج. جرّبوا كلمة أخرى.', popular: 'الأكثر طلباً',
       shopOffers: 'شوفوا العروضات', sections: 'الأقسام', seeAll: 'عرض الكل', fresh: 'طازج اليوم',
@@ -83,26 +117,49 @@
       still: 'بعدنا مكمّلين بالعروضات. لحقوا حالكن.', sixFor: '6 قطع بس بـ 100,000 ل.ل',
       until: 'لغاية الأحد', weekOffers: 'عروضات الأسبوع', all: 'الكل', onOffer: 'عليها عرض',
       call: 'اتصال للطلب', usual: 'سلّتي المعتادة', usualSub: 'آخر طلب، إعادة الطلب بكبسة',
-      usualNone: 'آخر طلب يظهر هنا، جاهزاً للإرسال من جديد.', orderAgain: 'إضافة الكل إلى السلّة',
-      usualAdded: 'أُضيفت السلّة المعتادة', noUsual: 'لا يوجد طلب سابق بعد',
+      orderAgain: 'إضافة الكل إلى السلّة',
+      noUsual: 'لا يوجد طلب سابق بعد',
       orderCut: 'اختيار التقطيعة', fromMarket: 'من السوق… لمطبخك.',
       langName: 'English', langShort: 'EN', switchLang: 'التبديل إلى الإنكليزية', like: 'حفظ',
       basketTitle: 'السلّة', emptyBasket: 'السلّة فارغة',
       emptySub: 'أضيفوا الأغراض ثم أرسلوا الطلب إلى السوق عبر واتساب.', startShopping: 'بدء التسوّق',
       estTotal: 'المجموع التقريبي', estNote: 'وزن الأغراض الموزونة قد يختلف قليلاً. السوق يؤكّد المجموع النهائي.',
       cont: 'متابعة', orderTitle: 'تفاصيل الطلب', receive: 'طريقة الاستلام', delivery: 'توصيل',
-      pickup: 'استلام من السوق', when: 'الوقت', asap: 'بأسرع وقت', t1: 'اليوم، 4 – 6 مساءً',
-      t2: 'اليوم، 6 – 8 مساءً', t3: 'غداً صباحاً', name: 'الاسم', area: 'المنطقة والعنوان',
-      areaPh: 'الشارع، البناية، الطابق', pay: 'الدفع', cod: 'نقداً عند التوصيل، بالليرة أو بالدولار',
-      codPickup: 'الدفع في السوق، بالليرة أو بالدولار', sendWa: 'إرسال الطلب عبر واتساب',
+      pickup: 'استلام من السوق', when: 'الوقت', asap: 'بأسرع وقت',
+      d0am: 'اليوم صباحاً', d0pm: 'اليوم بعد الظهر', d0eve: 'اليوم مساءً',
+      d1am: 'غداً صباحاً', d1pm: 'غداً بعد الظهر', d1eve: 'غداً مساءً',
+      closedNow: (hour) => 'السوق مغلق الآن. يُحضَّر طلبكم عند الفتح الساعة ' + hour + '.',
+      name: 'الاسم', phone: 'الهاتف (اختياري)', phonePh: '03 123 456',
+      zone: 'المنطقة', zonePick: 'اختاروا المنطقة', address: 'العنوان', area: 'المنطقة والعنوان',
+      areaPh: 'الشارع، البناية، الطابق', miss: 'إذا لم يتوفّر أحد الأغراض',
+      m_call: 'اتصلوا بي', m_swap: 'استبدلوه بما يشبهه', m_skip: 'احذفوه من الطلب',
+      orderNote: 'ملاحظة على الطلب (اختياري)', orderNotePh: 'مثلاً: اقرعوا الجرس مرّتين',
+      pay: 'الدفع', codShort: 'نقداً عند التوصيل', codPickShort: 'نقداً في السوق', p_lbp: 'بالليرة', p_usd: 'بالدولار',
+      subtotal: 'الأغراض', deliveryFee: 'التوصيل', feeAsk: 'السوق يؤكّد الكلفة', free: 'مجاناً',
+      minNeed: (from, more) => 'التوصيل يبدأ من ' + from + ' ل.ل. أضيفوا أغراضاً بقيمة ' + more + ' ل.ل، أو اختاروا الاستلام من السوق.',
+      errName: 'اكتبوا الاسم', errPhone: 'الرقم يبدو ناقصاً', errZone: 'اختاروا المنطقة',
+      errAddr: 'اكتبوا عنوان التوصيل', fixFirst: 'أكملوا الحقول المعلَّمة أولاً',
+      sendWa: 'إرسال الطلب عبر واتساب',
       sentTitle: 'الطلب جاهز على واتساب',
       sentSub: 'اضغطوا إرسال هناك. السوق يردّ لتأكيد المجموع والوقت.',
       openWaAgain: 'فتح واتساب من جديد', copyMsg: 'نسخ الرسالة', copied: 'تم النسخ', copyFail: 'تعذّر النسخ. حدّدوا النص يدوياً.',
       backHome: 'العودة إلى الرئيسية', msgNew: 'طلب جديد', msgReceive: 'الاستلام', msgAddress: 'العنوان', msgNote: 'ملاحظة',
+      msgPhone: 'الهاتف', msgMiss: 'إذا لم يتوفّر أحد الأغراض', msgOrderNote: 'ملاحظة على الطلب',
+      orderNo: 'طلب', orders: 'طلباتي', ordersNone: 'الطلبات التي ترسلونها تظهر هنا.', sentWa: 'أُرسل عبر واتساب',
+      sendAgain: 'إرساله من جديد عبر واتساب', someGone: 'أُضيفت الأغراض. بعضها لم يعد يُباع فلم يُضَف.',
+      saved: 'المحفوظات', savedNone: 'اضغطوا على القلب في صفحة المنتج ليبقى هنا.', unsave: 'إزالة من المحفوظات',
+      savedToast: 'تم الحفظ', unsavedToast: 'أُزيل من المحفوظات',
+      recent: 'آخر ما بحثتم عنه', clear: 'مسح',
+      install: 'تثبيت التطبيق', installSub: 'يفتح مثل أي تطبيق، ويعمل حتى بدون إنترنت.',
+      installBtn: 'إضافة إلى الشاشة الرئيسية', installIos: 'في سفاري، اضغطوا زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».',
+      offline: 'لا يوجد اتصال بالإنترنت. السلّة ما زالت تعمل.',
+      hoursTitle: 'ساعات العمل', hoursLine: (open, close) => 'كل يوم، من ' + open + ' إلى ' + close,
+      clearData: 'حذف بياناتي من هذا الجهاز',
+      clearTwice: 'اضغطوا مرة ثانية لحذف السلّة والبيانات والطلبات والمحفوظات',
       language: 'اللغة', details: 'البيانات', help: 'مساعدة', waMarket: 'واتساب السوق',
       callMarket: 'اتصال بالسوق', phoneSoon: 'الرقم يُضاف لاحقاً', look: 'شكل النموذج',
       about: 'هذا نموذج تجريبي بمنتجات وأسعار للعرض فقط. السلّة والبيانات تبقى على هذا الجهاز، ولا يُرسل أي طلب قبل الضغط على إرسال في واتساب.',
-      restart: 'البدء من جديد من شاشة الترحيب', howMuch: 'الكمية', noteMeat: 'ملاحظة للملحّم',
+      howMuch: 'الكمية', noteMeat: 'ملاحظة للملحّم',
       noteAny: 'ملاحظة (اختياري)', notePh: 'مثلاً: مستوية، للسلطة', notePhMeat: 'مثلاً: بدون دهن، بكيسين',
       total: 'المجموع', added: 'أُضيف إلى السلّة',
       seeAllN: (n) => 'عرض الكل (' + n + ')', prevSec: 'القسم السابق', nextSec: 'القسم التالي',
@@ -124,7 +181,8 @@
 
   /* ---------- state ---------- */
   function blank() {
-    return { lang: null, look: 'a', cart: {}, profile: { name: '', area: '', mode: 'delivery', when: 'asap' }, last: null };
+    return { lang: null, look: 'a', cart: {}, orders: [], fav: {}, recent: [], seq: 0, note: '',
+      profile: { name: '', phone: '', area: '', zone: '', mode: 'delivery', when: 'asap', miss: 'call', pay: 'lbp' } };
   }
   let S = blank();
   let route = 'welcome';
@@ -134,6 +192,10 @@
   let query = '';
   let sheet = null; // { kind: 'product' | 'help', id, q, opts, note }
   let lastMsg = '';
+  let showErr = false;    // the order screen marks what is missing only after a first try to send
+  let hist = 0;           // entries this app has added to the browser's history and not left yet
+  let moves = 0;          // counts every change of screen and every answer from the browser's history
+  let installEvent = null;
   let dialK = 0;      // look G: how far the tray has been turned
   let drag = null;    // look G: a turn of the tray in progress
   let justDragged = false;
@@ -148,11 +210,24 @@
     return out;
   }
   function adopt(saved) {
-    const base = blank();
-    S = Object.assign(base, saved || {});
-    S.profile = Object.assign(blank().profile, (saved && saved.profile) || {});
+    const kept = saved || {};
+    S = Object.assign(blank(), kept);
+    S.profile = Object.assign(blank().profile, kept.profile || {});
+    Object.keys(S.profile).forEach((key) => { S.profile[key] = String(S.profile[key] == null ? '' : S.profile[key]); });
     S.cart = cleanCart(S.cart);
-    S.last = S.last ? cleanCart(S.last) : null;
+    S.orders = (Array.isArray(kept.orders) ? kept.orders : []).filter((order) => order && order.lines).slice(0, KEEP_ORDERS);
+    // the first version of the prototype kept one "last order" with no number
+    const old = kept.last ? cleanCart(kept.last) : {};
+    if (!S.orders.length && Object.keys(old).length) { S.orders = [{ n: '', at: 0, lines: old, usd: sumUsd(old), msg: '' }]; }
+    delete S.last;
+    S.fav = kept.fav && typeof kept.fav === 'object' ? kept.fav : {};
+    S.recent = Array.isArray(kept.recent) ? kept.recent.slice(0, 6).map(String) : [];
+    S.seq = Number(S.seq) || 0;
+    S.note = String(S.note || '');
+    if (!ZONE[S.profile.zone]) { S.profile.zone = ''; }
+    if (S.profile.mode !== 'pickup') { S.profile.mode = 'delivery'; }
+    if (!['call', 'swap', 'skip'].includes(S.profile.miss)) { S.profile.miss = 'call'; }
+    if (S.profile.pay !== 'usd') { S.profile.pay = 'lbp'; }
     if (!LOOKS.some((l) => l.id === S.look)) { S.look = 'a'; }
     if (S.lang !== 'ar' && S.lang !== 'en') { S.lang = null; }
   }
@@ -167,13 +242,59 @@
   const stepOf = (p) => (p.unit === 'kg' ? 0.5 : p.unit === 'kgm' ? 0.25 : 1);
   const firstOf = (p) => (p.unit === 'kg' ? 1 : p.unit === 'kgm' ? 0.5 : 1);
   const unitLabel = (p) => (Array.isArray(p.unit) ? p.unit[lang() === 'ar' ? 1 : 0] : t('u_' + p.unit));
-  const lbp = (usd) => (Math.round(usd * D.rate / 1000) * 1000).toLocaleString('en-US');
+  /* Prices are kept in dollars and shown in L.L, rounded to the nearest 1,000. Each line is rounded by
+     itself and the sums add up the rounded lines, so the numbers on screen always add up exactly. */
+  const lbpOf = (usd) => Math.round(usd * D.rate / 1000) * 1000;
+  const fmt = (amount) => amount.toLocaleString('en-US');
+  const lbp = (usd) => fmt(lbpOf(usd));
   const cur = () => (lang() === 'ar' ? 'ل.ل' : 'L.L');
   const usd = (v) => '$' + v.toFixed(2);
   const off = (p) => Math.round((p.was - p.usd) / p.was * 100);
   const qty = (id) => (S.cart[id] ? S.cart[id].q : 0);
   const cartIds = () => Object.keys(S.cart);
-  const cartUsd = () => cartIds().reduce((sum, id) => sum + P[id].usd * S.cart[id].q, 0);
+  function sumUsd(lines) { return Object.keys(lines).reduce((sum, id) => sum + (P[id] ? P[id].usd * lines[id].q : 0), 0); }
+  const cartUsd = () => sumUsd(S.cart);
+  const cartLbp = () => cartIds().reduce((sum, id) => sum + lbpOf(P[id].usd * S.cart[id].q), 0);
+  /* Delivery: the fee is known only when the market listed its areas; otherwise it confirms it. */
+  const zone = () => (S.profile.mode === 'delivery' && ZONE[S.profile.zone]) || null;
+  const feeUsd = () => (zone() ? Number(zone().feeUsd) || 0 : null);
+  const totalUsd = () => cartUsd() + (feeUsd() || 0);
+  const totalLbp = () => cartLbp() + lbpOf(feeUsd() || 0);
+  const shortBy = () => (S.profile.mode === 'delivery' && C.minOrderUsd > cartUsd() ? C.minOrderUsd - cartUsd() : 0);
+
+  /* The times on offer, from the clock: what is left of today, then tomorrow. */
+  function slots() {
+    const hour = new Date().getHours();
+    return ['asap'].concat(PARTS.filter((part) => hour < part[1]).map((part) => 'd0' + part[0]), PARTS.map((part) => 'd1' + part[0]));
+  }
+  const whenKey = () => (slots().includes(S.profile.when) ? S.profile.when : 'asap');
+  const nextSlot = () => slots()[1];
+  const clock = (hours) => Math.floor(hours) + ':' + String(Math.round((hours % 1) * 60)).padStart(2, '0');
+  /* The opening hour to wait for, or '' when the market is open or its hours are not set. */
+  function closedUntil() {
+    if (!C.hours) { return ''; }
+    const now = new Date().getHours() + new Date().getMinutes() / 60;
+    return now >= C.hours.open && now < C.hours.close ? '' : clock(C.hours.open);
+  }
+  /* What still stops the order from being sent: field name -> the word for its message. */
+  function problems() {
+    const pr = S.profile;
+    const bad = {};
+    if (pr.name.trim().length < 2) { bad.name = 'errName'; }
+    if (pr.phone.trim() && pr.phone.replace(/\D/g, '').length < 7) { bad.phone = 'errPhone'; }
+    if (pr.mode === 'delivery') {
+      if (C.areas.length && !zone()) { bad.zone = 'errZone'; }
+      if (pr.area.trim().length < 4) { bad.area = 'errAddr'; }
+    }
+    return bad;
+  }
+  function orderNo(seq) {
+    const now = new Date();
+    return 'S' + String(now.getFullYear()).slice(2) + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0') + '-' + seq;
+  }
+  function dayText(at) {
+    return at ? new Date(at).toLocaleDateString(lang() === 'ar' ? 'ar-LB-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long' }) : '';
+  }
 
   /* Weights read as plain grams and kilos: 250 g, 500 g, 1 kg, 1.5 kg. */
   function wt(q) {
@@ -224,7 +345,11 @@
     cash: svg('<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/>'),
     check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
     knife: svg('<path d="M4.5 19.5 18 6a2.1 2.1 0 0 1 2 3.5L12.5 17h-5Z"/><path d="m4.5 19.5 3-2.5"/>'),
-    copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>')
+    copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>'),
+    list: svg('<path d="M6.5 3.5h11v17l-2.7-1.8-2.8 1.8-2.8-1.8-2.7 1.8Z"/><path d="M9.5 8.5h5M9.5 12.5h5"/>'),
+    cam: svg('<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="4.6"/><circle cx="12" cy="12" r="3.8"/><circle cx="16.9" cy="7.1" r=".6"/>'),
+    clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+    down: svg('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/>')
   };
 
   function pic(id, cls) {
@@ -272,11 +397,12 @@
     return '<header class="bar">' + (o.back ? '<button type="button" class="ib" data-back aria-label="' + t('back') + '">' + I.back + '</button>' : '') +
       '<h1>' + title + '</h1>' + (o.end || '') + '</header>';
   }
+  const favBtn = (id, cls) => '<button type="button" class="' + cls + (S.fav[id] ? ' on' : '') + '" data-fav="' + id + '" aria-pressed="' + !!S.fav[id] + '" aria-label="' + t(S.fav[id] ? 'unsave' : 'like') + '">' + I.heart + '</button>';
   const lookChips = () => LOOKS.map((l) => '<button type="button" class="lk" data-set-look="' + l.id + '" aria-pressed="' + (l.id === S.look) + '" aria-label="' + l.name + '">' + l.id.toUpperCase() + '</button>').join('');
   function totalBlock() {
     const total = cartUsd();
     return '<div class="tot"><span>' + t('estTotal') + '<small>' + t('items')(cartIds().length) + '</small></span>' +
-      '<b>' + lbp(total) + ' <i>' + cur() + '</i><small dir="ltr">' + usd(total) + '</small></b></div>';
+      '<b>' + fmt(cartLbp()) + ' <i>' + cur() + '</i><small dir="ltr">' + usd(total) + '</small></b></div>';
   }
 
   /* ---------- home, one per look ---------- */
@@ -284,7 +410,7 @@
   const HOME = {
     a() {
       const tom = P.tomatoes;
-      return '<header class="h-top">' + logo('h-logo') + '<div class="h-slot"><small>' + t('deliver') + '</small><b>' + t('slot') + '</b></div>' + langBtn() + '</header>' +
+      return '<header class="h-top">' + logo('h-logo') + '<div class="h-slot"><small>' + t('deliver') + '</small><b>' + t(nextSlot()) + '</b></div>' + langBtn() + '</header>' +
         '<h1 class="a-hello"><small>' + t('hello') + '</small>' + t('cooking') + '</h1>' + searchBtn() +
         '<section class="a-offer"><span class="a-tag">Soussa Offer</span><h2>' + nm(tom) + '<span class="a-big"><b>' + lbp(tom.usd) + '</b> <i>' + cur() + '</i></span><small>' + unitLabel(tom) + ' · ' + t('until') + '</small></h2>' +
         '<button type="button" class="a-cta" data-tab="offers">' + t('shopOffers') + '</button>' + pic('tomatoes', 'a-offer-img') + '</section>' +
@@ -304,7 +430,7 @@
     c() {
       const m = P['minced-beef'];
       return '<header class="c-top">' + logo('c-logo') + '<div class="c-name"><b>Soussa</b><span>Fresh Market</span></div>' + langBtn() + '</header>' +
-        '<p class="c-strip"><span>' + t('deliver') + '</span><b dir="ltr">16:00 – 18:00</b><span>' + t('homeAddr') + '</span></p>' + searchBtn() + cats('home') +
+        '<p class="c-strip"><span>' + t('deliver') + '</span><b>' + t(nextSlot()) + '</b><span>' + t('homeAddr') + '</span></p>' + searchBtn() + cats('home') +
         '<section class="c-label"><header><span>' + t('butcher') + '</span><span>Soussa Fresh Market</span></header>' +
         '<div class="c-lb">' + pic('minced-beef') + '<div><h3>' + nm(m) + '</h3><p class="c-calc"><span>0.500 ' + t('kgShort') + '</span><span>×</span><span>' + lbp(m.usd) + '</span></p>' +
         '<p class="c-total"><b>' + lbp(m.usd / 2) + '</b> <i>' + cur() + '</i></p></div></div><div class="c-bars" aria-hidden="true"></div>' +
@@ -313,7 +439,7 @@
     },
     d() {
       const tom = P.tomatoes;
-      return '<header class="d-top"><span class="d-pin">' + I.pin + '<span>' + t('homeAddr') + ' · ' + t('slot') + '</span></span>' + langBtn() + '</header>' +
+      return '<header class="d-top"><span class="d-pin">' + I.pin + '<span>' + t('deliver') + ' · ' + t(nextSlot()) + '</span></span>' + langBtn() + '</header>' +
         '<h1 class="d-h1">' + t('fromMarket') + '</h1>' + searchBtn() +
         '<section class="d-arch"><p class="d-eye">' + t('weekOffers') + '</p><h2>' + nm(tom) + '<span><b>' + lbp(tom.usd) + '</b> <i>' + cur() + '</i></span></h2>' +
         '<button type="button" class="d-cta" data-tab="offers">' + t('shopOffers') + '</button>' +
@@ -336,7 +462,7 @@
         '<article class="f-post"><header>' + logo('f-av') + '<div><b>Soussa Fresh Market</b><small>Soussa Offer · ' + t('until') + '</small></div></header>' +
         '<button type="button" class="f-media" data-open="orange" aria-label="' + esc(nm(o)) + '">' + pic('orange', 'f-m1') +
         '<span class="f-cap"><span>' + nm(o) + '</span><span>' + lbp(o.usd) + ' ' + cur() + '</span></span></button>' +
-        '<footer><button type="button" class="f-like" data-like aria-label="' + t('like') + '">' + I.heart + '</button>' +
+        '<footer>' + favBtn('orange', 'f-like') +
         '<span class="f-buy" data-ctl="orange">' + ctl(o) + '</span></footer></article>' +
         head(t('fresh'), 'cat/veg') + plist(['banana', 'milk', 'cucumber', 'rotisserie', 'strawberries', 'pita']);
     },
@@ -455,10 +581,25 @@
     return String(s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
   }
   function results() {
-    const q = norm(query);
-    if (!q) { return '<div class="hd"><h2>' + t('popular') + '</h2></div>' + plist(D.products.filter((p) => p.pop).map((p) => p.id)); }
-    const hits = D.products.filter((p) => norm(p.en).includes(q) || norm(p.ar).includes(q) || norm(CAT[p.cat].en).includes(q) || norm(CAT[p.cat].ar).includes(q));
+    const words = norm(query).split(/\s+/).filter(Boolean);
+    if (!words.length) {
+      return (S.recent.length ? '<div class="hd"><h2>' + t('recent') + '</h2><button type="button" data-clear-recent>' + t('clear') + '</button></div>' +
+        '<div class="chips">' + S.recent.map((text) => '<button type="button" class="chip" data-recent="' + esc(text) + '">' + esc(text) + '</button>').join('') + '</div>' : '') +
+        '<div class="hd"><h2>' + t('popular') + '</h2></div>' + plist(D.products.filter((p) => p.pop).map((p) => p.id));
+    }
+    // every word typed must be found, in the product's name or its section's, in either language
+    const hits = D.products.filter((p) => {
+      const hay = norm(p.en + ' ' + p.ar + ' ' + CAT[p.cat].en + ' ' + CAT[p.cat].ar);
+      return words.every((word) => hay.includes(word));
+    });
     return hits.length ? plist(hits.map((p) => p.id)) : '<p class="none">' + t('searchNone') + '</p>';
+  }
+  /* A search is worth remembering once it led to a product. */
+  function remember() {
+    const text = query.trim();
+    if (route !== 'search' || text.length < 2) { return; }
+    S.recent = [text].concat(S.recent.filter((old) => norm(old) !== norm(text))).slice(0, 6);
+    save();
   }
   function vSearch() {
     return '<header class="bar find">' + (stack.length ? '<button type="button" class="ib" data-back aria-label="' + t('back') + '">' + I.back + '</button>' : '') +
@@ -470,7 +611,7 @@
     if (!ids.length) {
       return bar(t('basketTitle')) + '<div class="empty"><span class="empty-ic">' + I.basket + '</span><h2>' + t('emptyBasket') + '</h2><p>' + t('emptySub') + '</p>' +
         '<button type="button" class="btn" data-tab="home">' + t('startShopping') + '</button>' +
-        (S.last ? '<button type="button" class="btn ghost" data-usual>' + I.repeat + '<span>' + t('usual') + '</span></button>' : '') + '</div>';
+        (S.orders.length ? '<button type="button" class="btn ghost" data-usual>' + I.repeat + '<span>' + t('usual') + '</span></button>' : '') + '</div>';
     }
     return bar(t('basketTitle')) + '<ul class="lines">' + ids.map((id) => {
       const p = P[id];
@@ -480,16 +621,21 @@
         '<div class="line-txt"><button type="button" class="line-name" data-open="' + id + '">' + nm(p) + '</button>' +
         (extra ? '<small>' + extra + '</small>' : '') + '<span class="now"><b>' + lbp(p.usd * line.q) + '</b> <i>' + cur() + '</i></span></div>' +
         '<span class="pc-ctl" data-ctl="' + id + '">' + ctl(p) + '</span></li>';
-    }).join('') + '</ul>' + totalBlock() + '<p class="fine">' + t('estNote') + '</p>' +
+    }).join('') + '</ul>' + totalBlock() + (shortBy() > 0 ? minHint() : '') + '<p class="fine">' + t('estNote') + '</p>' +
       '<div class="pad"><button type="button" class="btn" data-go="order">' + t('cont') + I.next + '</button></div>';
   }
-  function whenLabel(k) { return t(k); }
-  function message() {
+  function message(number) {
     const pr = S.profile;
-    const out = [t('msgNew') + ' · Soussa Fresh Market'];
-    if (pr.name.trim()) { out.push(t('name') + ': ' + pr.name.trim()); }
-    out.push(t('msgReceive') + ': ' + t(pr.mode) + ' · ' + whenLabel(pr.when));
-    if (pr.mode === 'delivery' && pr.area.trim()) { out.push(t('msgAddress') + ': ' + pr.area.trim()); }
+    const delivery = pr.mode === 'delivery';
+    const out = [t('msgNew') + ' ' + number + ' · Soussa Fresh Market', t('name') + ': ' + pr.name.trim()];
+    // In an Arabic line, groups of digits with spaces between them are shown in reverse order
+    // ("456 123 03"). The two marks keep the number in the order it was typed.
+    if (pr.phone.trim()) { out.push(t('msgPhone') + ': ' + (lang() === 'ar' ? '\u2066' + pr.phone.trim() + '\u2069' : pr.phone.trim())); }
+    out.push(t('msgReceive') + ': ' + t(pr.mode) + ' · ' + t(whenKey()));
+    if (delivery) {
+      if (zone()) { out.push(t('zone') + ': ' + zone()[lang()]); }
+      out.push(t('msgAddress') + ': ' + pr.area.trim());
+    }
     out.push('');
     cartIds().forEach((id, i) => {
       const p = P[id];
@@ -500,47 +646,131 @@
       if (line.note.trim()) { out.push('   ' + t('msgNote') + ': ' + line.note.trim()); }
     });
     out.push('');
-    out.push(t('estTotal') + ': ' + lbp(cartUsd()) + ' ' + cur() + ' (' + usd(cartUsd()) + ')');
-    out.push(t('pay') + ': ' + t(pr.mode === 'delivery' ? 'cod' : 'codPickup'));
+    if (delivery) {
+      out.push(t('subtotal') + ': ' + fmt(cartLbp()) + ' ' + cur());
+      out.push(t('deliveryFee') + ': ' + (feeUsd() === null ? t('feeAsk') : feeUsd() ? lbp(feeUsd()) + ' ' + cur() : t('free')));
+    }
+    out.push(t('estTotal') + ': ' + fmt(totalLbp()) + ' ' + cur() + ' (' + usd(totalUsd()) + ')');
+    out.push(t('pay') + ': ' + t(delivery ? 'codShort' : 'codPickShort') + ' · ' + t('p_' + pr.pay));
+    out.push(t('msgMiss') + ': ' + t('m_' + pr.miss));
+    if (S.note.trim()) { out.push(t('msgOrderNote') + ': ' + S.note.trim()); }
     return out.join('\n');
+  }
+  /* A labelled box with room for its own message. The message shows on the order screen only,
+     and only after a first try to send. */
+  function field(id, key, label, control) {
+    const err = showErr && route === 'order' ? problems()[key] : '';
+    return '<label class="field' + (err ? ' bad' : '') + '" for="' + id + '"><span>' + label + '</span>' + control +
+      '<small class="err"' + (err ? '' : ' hidden') + '>' + (err ? t(err) : '') + '</small></label>';
+  }
+  /* Name, phone, area and address: the same boxes on the order screen (f) and in Account (m). */
+  function detailFields(prefix, withAddress) {
+    const pr = S.profile;
+    return field(prefix + '-name', 'name', t('name'), '<input id="' + prefix + '-name" type="text" data-field="name" value="' + esc(pr.name) + '" autocomplete="name">') +
+      field(prefix + '-phone', 'phone', t('phone'), '<input id="' + prefix + '-phone" type="tel" inputmode="tel" dir="ltr" data-field="phone" value="' + esc(pr.phone) + '" placeholder="' + esc(t('phonePh')) + '" autocomplete="tel">') +
+      (withAddress ? (C.areas.length ? field(prefix + '-zone', 'zone', t('zone'), '<select id="' + prefix + '-zone" data-field="zone"><option value="">' + t('zonePick') + '</option>' +
+        C.areas.map((area) => '<option value="' + esc(area.id) + '"' + (pr.zone === area.id ? ' selected' : '') + '>' + esc(area[lang()]) + ' · ' + (Number(area.feeUsd) ? lbp(Number(area.feeUsd)) + ' ' + cur() : t('free')) + '</option>').join('') + '</select>') : '') +
+        field(prefix + '-area', 'area', t(C.areas.length ? 'address' : 'area'), '<textarea id="' + prefix + '-area" rows="2" data-field="area" placeholder="' + esc(t('areaPh')) + '" autocomplete="street-address">' + esc(pr.area) + '</textarea>') : '');
+  }
+  const minHint = () => '<p class="hint warn">' + I.basket + '<span>' + t('minNeed')(lbp(C.minOrderUsd), lbp(shortBy())) + '</span></p>';
+  function sumBlock() {
+    const fee = feeUsd();
+    const amount = (value) => '<b>' + fmt(value) + ' <i>' + cur() + '</i></b>';
+    return '<div class="tot sum"><p><span>' + t('subtotal') + ' · ' + t('items')(cartIds().length) + '</span>' + amount(cartLbp()) + '</p>' +
+      (S.profile.mode === 'delivery' ? '<p><span>' + t('deliveryFee') + '</span>' + (fee === null ? '<em>' + t(C.areas.length ? 'zonePick' : 'feeAsk') + '</em>' : fee ? amount(lbpOf(fee)) : '<b>' + t('free') + '</b>') + '</p>' : '') +
+      '<p class="sum-total"><span>' + t('estTotal') + '</span><b>' + fmt(totalLbp()) + ' <i>' + cur() + '</i><small dir="ltr">' + usd(totalUsd()) + '</small></b></p></div>';
   }
   function vOrder() {
     const pr = S.profile;
-    const pick = (attr, key, on) => '<button type="button" class="chip" ' + attr + '="' + key + '" aria-pressed="' + on + '">' + t(key) + '</button>';
+    const pick = (attr, key, on, label) => '<button type="button" class="chip" ' + attr + '="' + key + '" aria-pressed="' + on + '">' + (label || t(key)) + '</button>';
+    const closed = closedUntil();
     return bar(t('orderTitle'), { back: true }) + '<div class="form">' +
       '<h2>' + t('receive') + '</h2><div class="seg2">' + pick('data-mode', 'delivery', pr.mode === 'delivery') + pick('data-mode', 'pickup', pr.mode === 'pickup') + '</div>' +
-      '<h2>' + t('when') + '</h2><div class="chips wrap">' + ['asap', 't1', 't2', 't3'].map((k) => pick('data-when', k, pr.when === k)).join('') + '</div>' +
-      '<label class="field" for="f-name"><span>' + t('name') + '</span><input id="f-name" type="text" data-field="name" value="' + esc(pr.name) + '" autocomplete="name"></label>' +
-      (pr.mode === 'delivery' ? '<label class="field" for="f-area"><span>' + t('area') + '</span><textarea id="f-area" rows="2" data-field="area" placeholder="' + esc(t('areaPh')) + '" autocomplete="street-address">' + esc(pr.area) + '</textarea></label>' : '') +
-      '<p class="payrow">' + I.cash + '<span><b>' + t('pay') + '</b><small>' + t(pr.mode === 'delivery' ? 'cod' : 'codPickup') + '</small></span></p></div>' +
-      totalBlock() + '<p class="fine">' + t('estNote') + '</p>' +
-      '<div class="foot"><a class="btn wa" id="waLink" data-send target="_blank" rel="noopener" href="' + WA + encodeURIComponent(message()) + '">' + I.chat + '<span>' + t('sendWa') + '</span></a></div>';
+      (shortBy() > 0 ? minHint() : '') +
+      '<h2>' + t('when') + '</h2><div class="chips wrap">' + slots().map((key) => pick('data-when', key, whenKey() === key)).join('') + '</div>' +
+      (closed ? '<p class="fine flat">' + t('closedNow')(closed) + '</p>' : '') +
+      '<h2>' + t('details') + '</h2>' + detailFields('f', pr.mode === 'delivery') +
+      '<h2>' + t('miss') + '</h2><div class="chips wrap">' + ['call', 'swap', 'skip'].map((key) => pick('data-miss', key, pr.miss === key, t('m_' + key))).join('') + '</div>' +
+      field('f-note', 'onote', t('orderNote'), '<textarea id="f-note" rows="2" data-field="onote" placeholder="' + esc(t('orderNotePh')) + '">' + esc(S.note) + '</textarea>') +
+      '<h2>' + t('pay') + '</h2><p class="payrow">' + I.cash + '<span><b>' + t(pr.mode === 'delivery' ? 'codShort' : 'codPickShort') + '</b></span></p>' +
+      '<div class="seg2">' + pick('data-pay', 'lbp', pr.pay === 'lbp', t('p_lbp')) + pick('data-pay', 'usd', pr.pay === 'usd', t('p_usd')) + '</div></div>' +
+      sumBlock() + '<p class="fine">' + t('estNote') + '</p>' +
+      '<div class="foot"><a class="btn wa" id="waLink" data-send target="_blank" rel="noopener" href="' + WA + encodeURIComponent(message(orderNo(S.seq + 1))) + '">' + I.chat + '<span>' + t('sendWa') + '</span></a></div>';
   }
   function vSent() {
-    return '<div class="sent"><span class="sent-ic">' + I.check + '</span><h1>' + t('sentTitle') + '</h1><p>' + t('sentSub') + '</p>' +
+    const order = S.orders[0];
+    return '<div class="sent"><span class="sent-ic">' + I.check + '</span><h1>' + t('sentTitle') + '</h1>' +
+      (order && order.n ? '<p class="sent-no">' + t('orderNo') + ' <b dir="ltr">' + order.n + '</b></p>' : '') + '<p>' + t('sentSub') + '</p>' +
       '<pre class="bubble" id="msg" dir="auto">' + esc(lastMsg) + '</pre>' +
       '<a class="btn wa" target="_blank" rel="noopener" href="' + WA + encodeURIComponent(lastMsg) + '">' + I.chat + '<span>' + t('openWaAgain') + '</span></a>' +
       '<button type="button" class="btn ghost" data-copy>' + I.copy + '<span>' + t('copyMsg') + '</span></button>' +
       '<button type="button" class="btn ghost" data-tab="home">' + t('backHome') + '</button></div>';
   }
+
+  /* ---------- orders and saved products ---------- */
+  const living = (lines) => Object.keys(lines).filter((id) => P[id]);   // a product can leave the catalogue after it was ordered
+  const strip = (ids) => '<span class="usual-pics">' + ids.slice(0, 3).map((id) => '<span style="--tint:' + CAT[P[id].cat].tint + '">' + pic(id) + '</span>').join('') + '</span>';
+  const orderTitle = (order) => (order.n ? t('orderNo') + ' <span dir="ltr">' + order.n + '</span>' : t('usual'));
+  const emptyState = (icon, text) => '<div class="empty"><span class="empty-ic">' + icon + '</span><p>' + text + '</p><button type="button" class="btn" data-tab="home">' + t('startShopping') + '</button></div>';
+  function vOrders() {
+    if (!S.orders.length) { return bar(t('orders'), { back: true }) + emptyState(I.list, t('ordersNone')); }
+    return bar(t('orders'), { back: true }) + '<div class="ords">' + S.orders.map((order, index) =>
+      '<button type="button" class="ord" data-go="past/' + index + '">' + strip(living(order.lines)) +
+      '<span class="ord-txt"><b>' + orderTitle(order) + '</b><small>' + [dayText(order.at), t('items')(Object.keys(order.lines).length), fmt(order.lbp || lbpOf(order.usd)) + ' ' + cur()].filter(Boolean).join(' · ') + '</small></span>' + I.next + '</button>').join('') + '</div>';
+  }
+  function vPast(index) {
+    const order = S.orders[index];
+    return bar(orderTitle(order), { back: true }) + '<div class="past">' +
+      '<p class="past-meta">' + I.check + '<span>' + (order.at ? t('sentWa') + ' · ' + dayText(order.at) : t('usualSub')) + '</span></p>' +
+      (order.msg ? '<pre class="bubble" dir="auto">' + esc(order.msg) + '</pre>' : '') +
+      '<button type="button" class="btn" data-again="' + index + '">' + I.repeat + '<span>' + t('orderAgain') + '</span></button>' +
+      (order.msg ? '<a class="btn wa" target="_blank" rel="noopener" href="' + WA + encodeURIComponent(order.msg) + '">' + I.chat + '<span>' + t('sendAgain') + '</span></a>' +
+        '<button type="button" class="btn ghost" data-copy="' + index + '">' + I.copy + '<span>' + t('copyMsg') + '</span></button>' : '') + '</div>' +
+      (order.msg ? '' : plist(living(order.lines)));
+  }
+  function vSaved() {
+    const ids = living(S.fav);
+    return bar(t('saved'), { back: true }) + (ids.length ? plist(ids) : emptyState(I.heart, t('savedNone')));
+  }
+  function reorder(index) {
+    const order = S.orders[index];
+    if (!order) { toast(t('noUsual')); return; }
+    const ids = living(order.lines);
+    ids.forEach((id) => { S.cart[id] = JSON.parse(JSON.stringify(order.lines[id])); });
+    S.cart = cleanCart(S.cart);
+    save();
+    toTab('cart');
+    toast(t(ids.length < Object.keys(order.lines).length ? 'someGone' : 'added'));
+  }
+
+  /* ---------- account ---------- */
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  /* Android offers its own install prompt; the iPhone has none, so it gets the two taps in words. */
+  function installRows() {
+    const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (standalone() || (!installEvent && !iphone)) { return ''; }
+    return '<section><h2>' + t('install') + '</h2><p class="fine flat">' + t('installSub') + '</p>' +
+      (installEvent ? '<button type="button" class="btn" data-install>' + I.down + '<span>' + t('installBtn') + '</span></button>' : '<p class="hint">' + I.down + '<span>' + t('installIos') + '</span></p>') + '</section>';
+  }
   function vMe() {
-    const last = S.last ? Object.keys(S.last) : [];
+    const row = (target, icon, label, count) => '<button type="button" class="rowlink" data-go="' + target + '">' + icon + '<span><b>' + label + '</b></span>' +
+      (count ? '<i class="count">' + count + '</i>' : '') + I.next + '</button>';
     return bar(t('me')) + '<div class="me">' +
+      '<section class="me-rows">' + row('orders', I.list, t('orders'), S.orders.length) + row('saved', I.heart, t('saved'), living(S.fav).length) + '</section>' +
+      '<section><h2>' + t('details') + '</h2>' + detailFields('m', true) + '</section>' +
       '<section><h2>' + t('language') + '</h2><div class="seg2"><button type="button" class="chip" data-lang="ar" lang="ar" aria-pressed="' + (lang() === 'ar') + '">العربية</button>' +
       '<button type="button" class="chip" data-lang="en" lang="en" aria-pressed="' + (lang() === 'en') + '">English</button></div></section>' +
-      '<section><h2>' + t('usual') + '</h2>' + (last.length
-        ? '<div class="usual"><div class="usual-pics">' + last.slice(0, 5).map((id) => '<span style="--tint:' + CAT[P[id].cat].tint + '">' + pic(id) + '</span>').join('') + '</div>' +
-          '<p>' + t('items')(last.length) + '</p><button type="button" class="btn" data-usual>' + I.repeat + '<span>' + t('orderAgain') + '</span></button></div>'
-        : '<p class="fine flat">' + t('usualNone') + '</p>') + '</section>' +
-      '<section><h2>' + t('details') + '</h2><label class="field" for="m-name"><span>' + t('name') + '</span><input id="m-name" type="text" data-field="name" value="' + esc(S.profile.name) + '" autocomplete="name"></label>' +
-      '<label class="field" for="m-area"><span>' + t('area') + '</span><textarea id="m-area" rows="2" data-field="area" placeholder="' + esc(t('areaPh')) + '" autocomplete="street-address">' + esc(S.profile.area) + '</textarea></label></section>' +
-      '<section><h2>' + t('help') + '</h2>' + helpRows() + '</section>' +
-      '<section class="proto"><h2>' + t('look') + '</h2><div class="lk-row">' + lookChips() + '</div><p class="fine flat">' + t('about') + '</p>' +
-      '<button type="button" class="btn ghost" data-restart>' + t('restart') + '</button></section></div>';
+      '<section><h2>' + t('help') + '</h2>' + helpRows() + '</section>' + installRows() +
+      '<section class="proto"><h2>' + t('look') + '</h2><div class="lk-row">' + lookChips() + '</div>' + (C.demo ? '<p class="fine flat">' + t('about') + '</p>' : '') +
+      '<button type="button" class="btn ghost" data-restart>' + t('clearData') + '</button></section></div>';
   }
   function helpRows() {
     return '<a class="rowlink" target="_blank" rel="noopener" href="' + WA + encodeURIComponent(t('helpHi')) + '">' + I.chat + '<span><b>' + t('waMarket') + '</b></span>' + I.next + '</a>' +
-      '<p class="rowlink off">' + I.phone + '<span><b>' + t('callMarket') + '</b><small>' + t('phoneSoon') + '</small></span></p>';
+      (C.phone
+        ? '<a class="rowlink" href="tel:' + esc(String(C.phone).replace(/[^\d+]/g, '')) + '">' + I.phone + '<span><b>' + t('callMarket') + '</b><small dir="ltr">' + esc(C.phone) + '</small></span>' + I.next + '</a>'
+        : '<p class="rowlink off">' + I.phone + '<span><b>' + t('callMarket') + '</b><small>' + t('phoneSoon') + '</small></span></p>') +
+      (C.instagram ? '<a class="rowlink" target="_blank" rel="noopener" href="https://www.instagram.com/' + encodeURIComponent(C.instagram) + '/">' + I.cam + '<span><b>Instagram</b><small dir="ltr">@' + esc(C.instagram) + '</small></span>' + I.next + '</a>' : '') +
+      (C.hours ? '<p class="rowlink">' + I.clock + '<span><b>' + t('hoursTitle') + '</b><small>' + t('hoursLine')(clock(C.hours.open), clock(C.hours.close)) + '</small></span></p>' : '');
   }
 
   /* ---------- product sheet ---------- */
@@ -554,7 +784,7 @@
     const steps = p.unit === 'kg' ? [0.5, 1, 1.5, 2, 3] : p.unit === 'kgm' ? [0.25, 0.5, 0.75, 1, 1.5, 2] : [];
     const note = p.cat === 'meat' || p.cat === 'chicken' ? ['noteMeat', 'notePhMeat'] : p.cat === 'fish' ? ['noteFish', 'notePhFish'] : ['noteAny', 'notePh'];
     return '<div class="sh-grab" aria-hidden="true"></div><button type="button" class="ib sh-x" data-close aria-label="' + t('close') + '">' + I.x + '</button>' +
-      '<div class="sh-hero" style="--tint:' + CAT[p.cat].tint + '">' + pic(p.id) + (p.was ? '<i class="pc-off" dir="ltr">−' + off(p) + '%</i>' : '') + '</div>' +
+      favBtn(p.id, 'ib sh-fav') + '<div class="sh-hero" style="--tint:' + CAT[p.cat].tint + '">' + pic(p.id) + (p.was ? '<i class="pc-off" dir="ltr">−' + off(p) + '%</i>' : '') + '</div>' +
       '<div class="sh-body"><h2 id="sh-title">' + nm(p) + '</h2>' +
       '<p class="sh-price"><span class="now"><b>' + lbp(p.usd) + '</b> <i>' + cur() + '</i></span>' + (p.was ? '<s>' + lbp(p.was) + '</s>' : '') +
       '<small>' + unitLabel(p) + ' · <span dir="ltr">' + usd(p.usd) + '</span></small></p>' +
@@ -584,7 +814,7 @@
   function activeTab() {
     const tabs = LOOKS.find((l) => l.id === S.look).tabs;
     const base = route.split('/')[0];
-    const want = base === 'cat' ? 'sections' : base;
+    const want = base === 'cat' ? 'sections' : ['orders', 'past', 'saved'].includes(base) ? 'me' : base;
     return tabs.includes(want) ? want : base === 'cat' ? 'home' : null;
   }
   function drawTab() {
@@ -614,6 +844,9 @@
     if (route === 'order') { return cartIds().length ? vOrder() : vCart(); }
     if (route === 'sent') { return vSent(); }
     if (route === 'me') { return vMe(); }
+    if (route === 'orders') { return vOrders(); }
+    if (route === 'saved') { return vSaved(); }
+    if (route.indexOf('past/') === 0 && S.orders[Number(route.slice(5))]) { return vPast(Number(route.slice(5))); }
     route = 'home';
     return '<div class="home">' + HOME[S.look]() + '</div>';
   }
@@ -642,27 +875,71 @@
     }
     syncSide();
   }
+  /* ---------- moving between screens, and the phone's back button ----------
+     The app keeps as many entries in the browser's history as it is deep: one per screen opened,
+     one for an open sheet, one for standing on a tab other than Home. The phone's back button and
+     the swipe from the edge then walk the app instead of leaving it, and leave only from Home. */
+  function depth() {
+    const root = stack.length ? stack[0] : route;
+    return stack.length + (sheet ? 1 : 0) + (root === 'home' || root === 'welcome' ? 0 : 1);
+  }
+  function syncHist() {
+    const want = depth();
+    try {
+      while (hist < want) { history.pushState({ soussa: hist + 1 }, ''); hist += 1; }
+      if (hist > want) {
+        const steps = hist - want;
+        hist = want;
+        history.go(-steps);   // arrives as a move to the depth already expected, which the listener below ignores
+      }
+    } catch (e) { /* no history in this frame: the arrows on screen still work */ }
+  }
+  function stepBack() {
+    if (sheet) { sheet = null; app.classList.remove('sheet-open'); return; }
+    showErr = false;
+    route = stack.pop() || 'home';
+  }
+  window.addEventListener('popstate', (event) => {
+    moves += 1;
+    const at = (event.state && event.state.soussa) || 0;
+    if (at >= hist) { hist = at; return; }   // the app's own move, or a step forward: nothing here to undo
+    hist = at;
+    const before = route;
+    // each step lowers the depth by one; the count is only a stop in case that ever fails, so the app cannot freeze
+    for (let steps = 0; steps < 40 && depth() > hist; steps += 1) { stepBack(); }
+    if (route !== before) { anim = 'back'; render(); }
+  });
   function go(next) {
+    moves += 1;
     scrolls[route] = view.scrollTop;
     stack.push(route);
     route = next;
     scrolls[route] = 0;
     filter = 'all';
+    showErr = false;
     anim = 'fwd';
     render();
+    syncHist();
   }
   function back() {
-    route = stack.pop() || 'home';
-    anim = 'back';
-    render();
+    const byHand = () => { moves += 1; stepBack(); anim = 'back'; render(); };
+    if (hist === 0) { byHand(); return; }
+    // The same road as the phone's own back button. If the browser has not answered after a moment (an embedded
+    // page may refuse) and nothing else has happened since, step back by hand.
+    const seen = moves;
+    history.back();
+    setTimeout(() => { if (moves === seen) { hist = Math.max(hist - 1, 0); byHand(); } }, 450);
   }
   function toTab(id) {
+    moves += 1;
     stack = [];
     scrolls[id] = 0;
     route = id;
     anim = 'fade';
+    showErr = false;
     if (id === 'search') { query = ''; }
     render();
+    syncHist();
   }
 
   function toast(text) {
@@ -711,11 +988,13 @@
     sheetEl.classList.add('fresh');
     app.classList.add('sheet-open');
     sheetEl.focus({ preventScroll: true });
+    syncHist();
   }
   function closeSheet() {
     if (!sheet) { return; }
     sheet = null;
     app.classList.remove('sheet-open');
+    syncHist();
   }
   function redrawSheet() {
     const top = sheetEl.scrollTop;
@@ -736,17 +1015,22 @@
     save();
     fontLink.href = 'https://fonts.googleapis.com/css2?' + LOOKS.find((l) => l.id === id).fonts + '&display=swap';
     if (!quiet) {
-      try { history.replaceState(null, '', '#look-' + id); } catch (e) { /* not allowed in this frame */ }
+      try { history.replaceState(history.state, '', '#look-' + id); } catch (e) { /* not allowed in this frame */ }
       if (!activeTab() && !['welcome', 'order', 'sent', 'search'].includes(route) && route.indexOf('cat/') !== 0) { route = 'home'; }
       render(true);
+      syncHist();
     }
   }
-  function useUsual() {
-    if (!S.last || !Object.keys(S.last).length) { toast(t('noUsual')); return; }
-    Object.keys(S.last).forEach((id) => { S.cart[id] = JSON.parse(JSON.stringify(S.last[id])); });
+  function toggleFav(id) {
+    if (S.fav[id]) { delete S.fav[id]; } else { S.fav[id] = 1; }
     save();
-    toast(t('usualAdded'));
-    toTab('cart');
+    if (route === 'saved') { render(true); }
+    document.querySelectorAll('#app [data-fav="' + id + '"]').forEach((btn) => {
+      btn.classList.toggle('on', !!S.fav[id]);
+      btn.setAttribute('aria-pressed', String(!!S.fav[id]));
+      btn.setAttribute('aria-label', t(S.fav[id] ? 'unsave' : 'like'));
+    });
+    toast(t(S.fav[id] ? 'savedToast' : 'unsavedToast'));
   }
 
   /* ---------- the controls beside the phone (wide screens) ---------- */
@@ -762,15 +1046,16 @@
      a tap anywhere inside would then count as that action and redraw the screen under the
      shopper's finger (the look's name on #app is data-look, its buttons are data-set-look). */
   const ATTRS = ['data-go', 'data-back', 'data-tab', 'data-open', 'data-add', 'data-inc', 'data-dec', 'data-lang', 'data-pick-lang', 'data-toggle-lang',
-    'data-set-look', 'data-close', 'data-qty', 'data-sinc', 'data-sdec', 'data-opt', 'data-commit', 'data-mode', 'data-when', 'data-usual', 'data-help',
-    'data-copy', 'data-restart', 'data-filter', 'data-send', 'data-like', 'data-dial', 'data-dial-step'];
+    'data-set-look', 'data-close', 'data-qty', 'data-sinc', 'data-sdec', 'data-opt', 'data-commit', 'data-mode', 'data-when', 'data-miss', 'data-pay',
+    'data-usual', 'data-again', 'data-help', 'data-copy', 'data-restart', 'data-filter', 'data-send', 'data-fav', 'data-recent', 'data-clear-recent',
+    'data-install', 'data-dial', 'data-dial-step'];
   document.addEventListener('click', (event) => {
     const el = event.target.closest(ATTRS.map((a) => '[' + a + ']').join(','));
     if (!el) { return; }
     const has = (a) => el.hasAttribute(a);
     const val = (a) => el.getAttribute(a);
 
-    if (has('data-add')) { const p = P[val('data-add')]; fly(el); setQty(p.id, firstOf(p)); sync(p.id, 'data-inc'); toast(t('added')); return; }
+    if (has('data-add')) { const p = P[val('data-add')]; remember(); fly(el); setQty(p.id, firstOf(p)); sync(p.id, 'data-inc'); toast(t('added')); return; }
     if (has('data-dial')) {
       if (justDragged) { return; }
       const seat = Number(val('data-dial'));
@@ -785,6 +1070,7 @@
     if (has('data-open')) {
       const p = P[val('data-open')];
       const line = S.cart[p.id];
+      remember();
       openSheet({ kind: 'product', id: p.id, q: line ? line.q : firstOf(p), opts: Object.assign(defOpts(p), line ? line.opts : {}), note: line ? line.note : '' });
       return;
     }
@@ -813,14 +1099,37 @@
     if (has('data-filter')) { filter = val('data-filter'); render(true); return; }
     if (has('data-mode')) { S.profile.mode = val('data-mode'); save(); render(true); return; }
     if (has('data-when')) { S.profile.when = val('data-when'); save(); render(true); return; }
-    if (has('data-usual')) { useUsual(); return; }
-    if (has('data-like')) { el.classList.toggle('on'); return; }
+    if (has('data-miss')) { S.profile.miss = val('data-miss'); save(); render(true); return; }
+    if (has('data-pay')) { S.profile.pay = val('data-pay'); save(); render(true); return; }
+    if (has('data-usual')) { reorder(0); return; }
+    if (has('data-again')) { reorder(Number(val('data-again'))); return; }
+    if (has('data-fav')) { toggleFav(val('data-fav')); return; }
+    if (has('data-recent')) {
+      query = val('data-recent');
+      document.getElementById('q').value = query;
+      document.getElementById('results').innerHTML = results();
+      document.getElementById('q').focus({ preventScroll: true });   // the chip is gone with the old results; typing goes on in the box
+      return;
+    }
+    if (has('data-clear-recent')) { S.recent = []; save(); document.getElementById('results').innerHTML = results(); return; }
+    if (has('data-install')) { if (installEvent) { installEvent.prompt(); } return; }
     if (has('data-copy')) {
+      const text = val('data-copy') ? S.orders[Number(val('data-copy'))].msg : lastMsg;
       const done = () => toast(t('copied'));
-      try { navigator.clipboard.writeText(lastMsg).then(done, () => toast(t('copyFail'))); } catch (e) { toast(t('copyFail')); }
+      try { navigator.clipboard.writeText(text).then(done, () => toast(t('copyFail'))); } catch (e) { toast(t('copyFail')); }
       return;
     }
     if (has('data-restart')) {
+      // Deleting everything takes two taps. A system dialog would be simpler, but it can be blocked where the app is embedded.
+      if (!el.hasAttribute('data-armed')) {
+        const label = el.textContent;
+        el.setAttribute('data-armed', '');
+        el.textContent = t('clearTwice');
+        setTimeout(() => { if (el.isConnected && el.hasAttribute('data-armed')) { el.removeAttribute('data-armed'); el.textContent = label; } }, 5000);
+        return;
+      }
+      el.removeAttribute('data-armed');
+      if (el.closest('.side')) { el.textContent = 'Start again from the welcome screen'; }
       const look = S.look;
       S = blank();
       S.look = look;
@@ -829,32 +1138,63 @@
       route = 'welcome';
       anim = 'fade';
       render();
+      syncHist();
       return;
     }
     if (has('data-send')) {
-      // The link itself opens WhatsApp; the app then shows what was sent.
-      lastMsg = message();
+      if (Object.keys(problems()).length || shortBy() > 0) {
+        event.preventDefault();
+        showErr = true;
+        render(true);
+        const first = view.querySelector('.field.bad input, .field.bad textarea, .field.bad select');
+        if (first) { first.focus(); toast(t('fixFirst')); } else { view.scrollTop = 0; }   // only the minimum is short: its note is at the top
+        return;
+      }
+      // The link itself opens WhatsApp. The order is numbered and kept first, so it is not lost when the phone leaves the app.
+      const number = orderNo(S.seq + 1);
+      lastMsg = message(number);
+      el.href = WA + encodeURIComponent(lastMsg);
+      S.seq += 1;
+      S.orders = [{ n: number, at: Date.now(), lines: cleanCart(S.cart), usd: totalUsd(), lbp: totalLbp(), msg: lastMsg }].concat(S.orders).slice(0, KEEP_ORDERS);
+      S.cart = {};
+      S.note = '';
+      save();
       setTimeout(() => {
-        S.last = cleanCart(S.cart);
-        S.cart = {};
-        save();
         stack = [];
         route = 'sent';
         anim = 'fwd';
+        showErr = false;
         render();
+        syncHist();
       }, 350);
     }
   });
   document.addEventListener('input', (event) => {
     const el = event.target;
-    const field = el.getAttribute && el.getAttribute('data-field');
-    if (!field) { return; }
-    if (field === 'q') { query = el.value; document.getElementById('results').innerHTML = results(); return; }
-    if (field === 'note') { if (sheet) { sheet.note = el.value; } return; }
-    S.profile[field] = el.value;
+    const key = el.getAttribute && el.getAttribute('data-field');
+    if (!key) { return; }
+    if (key === 'q') { query = el.value; document.getElementById('results').innerHTML = results(); return; }
+    if (key === 'note') { if (sheet) { sheet.note = el.value; } return; }
+    if (key === 'onote') { S.note = el.value; } else { S.profile[key] = el.value; }
     save();
+    if (key === 'zone') {
+      // the fee and the total change with the area, so the screen is drawn again and the cursor put back
+      render(true);
+      const again = document.getElementById(el.id);
+      if (again) { again.focus({ preventScroll: true }); }
+      return;
+    }
+    // a marked box clears as soon as it is put right, without a redraw that would take the cursor away
+    const box = el.closest('.field');
+    const note = box && box.querySelector('.err');
+    if (note) {
+      const err = showErr && route === 'order' ? problems()[key] : '';
+      box.classList.toggle('bad', !!err);
+      note.hidden = !err;
+      note.textContent = err ? t(err) : '';
+    }
     const link = document.getElementById('waLink');
-    if (link) { link.href = WA + encodeURIComponent(message()); }
+    if (link) { link.href = WA + encodeURIComponent(message(orderNo(S.seq + 1))); }
   });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && sheet) { closeSheet(); } });
 
@@ -890,6 +1230,11 @@
   window.addEventListener('pointercancel', endDrag);
   // A picture on the tray must not be picked up by the browser's own drag: that would cancel the turn.
   app.addEventListener('dragstart', (event) => { if (event.target.closest('.g-home')) { event.preventDefault(); } });
+  // A picture that did not load (offline, or a product without one yet) leaves its tinted tile empty instead of a broken mark.
+  app.addEventListener('error', (event) => { if (event.target.tagName === 'IMG') { event.target.classList.add('gone'); } }, true);
+  window.addEventListener('offline', () => toast(t('offline')));
+  window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installEvent = event; if (route === 'me') { render(true); } });
+  window.addEventListener('appinstalled', () => { installEvent = null; if (route === 'me') { render(true); } });
   window.addEventListener('hashchange', readHash);
   function readHash() {
     const hit = /^#look-([a-g])$/.exec(location.hash);
@@ -908,7 +1253,15 @@
     stack = (kept && kept.stack) || [];
     lastMsg = (kept && kept.lastMsg) || '';
     if (route === 'sent' && !lastMsg) { route = 'home'; }
+    // after a reload the browser may still hold entries from before: start level with it
+    try { hist = (history.state && history.state.soussa) || 0; } catch (e) { hist = 0; }
     render();
+    syncHist();
+    // The service worker keeps a copy of the app, so it opens without internet. It needs a real web address.
+    // Inside an embedded page even asking for it can be refused, so the whole step is allowed to fail.
+    try {
+      if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => { /* the app works without it */ }); }
+    } catch (e) { /* the app works without it */ }
   }
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) { hot.snapshot(() => ({ S: S, route: route, stack: stack, lastMsg: lastMsg })); }

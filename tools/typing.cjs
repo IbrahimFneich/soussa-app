@@ -78,14 +78,22 @@ const url = 'file://' + (process.argv[2] || ROOT) + '/index.html';
       expect(key, 'name keeps the cursor', await focused(), 'f-name');
       await typeIn('#f-area', 'School street 3');
       expect(key, 'address typed', await page.inputValue('#f-area'), 'School street 3');
+      await typeIn('#f-phone', '03 123 456');
+      expect(key, 'phone typed', await page.inputValue('#f-phone'), '03 123 456');
+      expect(key, 'phone keeps the cursor', await focused(), 'f-phone');
+      await typeIn('#f-note', 'ring twice');
+      expect(key, 'order note typed', await page.inputValue('#f-note'), 'ring twice');
       const href = decodeURIComponent(await page.getAttribute('#waLink', 'href'));
-      expect(key, 'message carries name and address', href.includes('Um Ali') && href.includes('School street 3') && href.includes('no fat'), true);
+      expect(key, 'message carries what was typed', ['Um Ali', 'School street 3', 'no fat', '03 123 456', 'ring twice'].every((part) => href.includes(part)), true);
 
       // the same two boxes in Account, then the look buttons
       await page.click('#view [data-back]');
       await page.click('#tab [data-tab="me"]');
       await typeIn('#m-name', '!');
       expect(key, 'account name typed', (await page.inputValue('#m-name')).includes('!'), true);
+      await typeIn('#m-area', '!');
+      expect(key, 'account address typed', (await page.inputValue('#m-area')).includes('!'), true);
+      expect(key, 'account address keeps the cursor', await focused(), 'm-area');
       const other = look === 'a' ? 'b' : 'a';
       await page.click(`#view [data-set-look="${other}"]`);
       await page.waitForTimeout(300);

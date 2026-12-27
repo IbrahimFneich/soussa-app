@@ -10,6 +10,9 @@ const out = process.argv[2];
 const looks = (process.argv[3] || 'abcdefg').split('');
 const langs = (process.argv[4] || 'en,ar').split(',');
 const url = 'file://' + ROOT + '/index.html';
+// The market's settings as a test fills them, to see the fuller order screen. None of this is real.
+const MARKET = { demo: false, whatsapp: '96100000000', phone: '+961 00 000 000', instagram: 'soussafreshmarket', minOrderUsd: 10,
+  areas: [{ id: 'z1', en: 'North side', ar: 'الجهة الشمالية', feeUsd: 2 }, { id: 'z2', en: 'South side and the old market road', ar: 'الجهة الجنوبية وطريق السوق القديم', feeUsd: 1 }], hours: { open: 8, close: 21 } };
 
 const check = () => {
   const app = document.getElementById('app').getBoundingClientRect();
@@ -31,6 +34,7 @@ const check = () => {
     if (!el.offsetParent) return;
     const cs = getComputedStyle(el);
     if (cs.textOverflow === 'ellipsis') return;
+    if (cs.clipPath !== 'none' && el.clientWidth <= 2) return;   // a label hidden from the eye on purpose and kept for screen readers
     if (el.scrollWidth > el.clientWidth + 2 && cs.overflow !== 'visible') bad.push('cut text: ' + el.className + ' "' + el.textContent.slice(0, 20) + '"');
   });
   return [...new Set(bad)].slice(0, 10);
@@ -98,10 +102,16 @@ const check = () => {
     await snap('cart');
     await scroll(99999); await snap('cart2');
     await page.click('[data-go="order"]');
+    // a first try with nothing filled in marks what is missing
+    await page.evaluate(() => document.getElementById('waLink').click());
+    await snap('order-missing');
     await typeIn('#f-name', lang === 'ar' ? 'أم علي' : 'Um Ali');
+    await typeIn('#f-phone', '03 123 456');
     await typeIn('#f-area', lang === 'ar' ? 'شارع المدرسة، بناية الأمل، الطابق 3' : 'School street, Amal building, 3rd floor');
-    await page.click('[data-when="t1"]');
-    await snap('order');
+    await page.click('[data-when="d1am"]');
+    await scroll(0); await snap('order');
+    await page.click('[data-miss="swap"]');
+    await typeIn('#f-note', lang === 'ar' ? 'اقرعوا الجرس مرّتين' : 'Ring the bell twice');
     await scroll(99999); await snap('order2');
     const href = await page.getAttribute('#waLink', 'href');
     await page.evaluate(() => { const a = document.getElementById('waLink'); a.removeAttribute('target'); a.addEventListener('click', e => e.preventDefault()); a.click(); });
@@ -111,6 +121,21 @@ const check = () => {
     await page.click('[data-tab="me"]');
     await snap('me');
     await scroll(99999); await snap('me2');
+    // the kept order, and a saved product
+    await scroll(0);
+    await page.click('#view [data-go="orders"]');
+    await snap('orders');
+    await page.click('#view .ord');
+    await snap('past');
+    await page.click('#view [data-again="0"]');
+    await snap('again');
+    await page.click('#view .line-name');
+    await page.click('#sheet [data-fav]');
+    await snap('sheet-saved');
+    await page.click('#sheet [data-close]');
+    await page.click('[data-tab="me"]');
+    await page.click('#view [data-go="saved"]');
+    await snap('saved');
     // search
     const hasSearchTab = await page.$('[data-tab="search"]');
     if (hasSearchTab) await page.click('[data-tab="search"]'); else { await page.click('[data-tab="home"]'); await page.evaluate(() => document.querySelector('[data-go="search"]').click()); }
@@ -129,6 +154,36 @@ const check = () => {
     await snap('fish-sheet2');
     report[key] = { errs, msg: decodeURIComponent(href.split('text=')[1]).slice(0, 600) };
     await ctx.close();
+
+    // The same order screen once the market has filled its settings: areas with fees, a minimum, hours, a number.
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    await ctx2.route(/wa\.me|whatsapp/, r => r.abort());
+    const page2 = await ctx2.newPage();
+    page2.on('pageerror', e => errs.push('market pageerror ' + e.message));
+    await page2.addInitScript((market) => { Object.defineProperty(window, 'SOUSSA_CONFIG', { get: () => market, set: () => {} }); }, MARKET);
+    await page2.goto(url + '#look-' + look, { waitUntil: 'networkidle' });
+    await page2.evaluate(() => document.fonts.ready);
+    const snap2 = async (name) => {
+      await page2.waitForTimeout(look === 'g' ? 1150 : 450);
+      const bad = await page2.evaluate(check);
+      if (bad.length) errs.push(name + ': ' + bad.join(' | '));
+      await page2.screenshot({ path: `${out}/${key}-m${String(++n).padStart(2, '0')}-${name}.png` });
+    };
+    await page2.click(`[data-pick-lang="${lang}"]`);
+    await page2.click('[data-tab="offers"]');
+    await page2.click('[data-add="choco-king"]');
+    await page2.click('[data-tab="cart"]');
+    await snap2('market-cart');
+    await page2.click('[data-go="order"]');
+    await page2.evaluate(() => document.getElementById('waLink').click());
+    await snap2('market-order');
+    await page2.evaluate(() => { document.getElementById('view').scrollTop = 99999; });
+    await snap2('market-order2');
+    await page2.click('[data-back]');
+    await page2.click('[data-tab="me"]');
+    await page2.evaluate(() => { document.getElementById('view').scrollTop = 520; });
+    await snap2('market-me');
+    await ctx2.close();
   }
   await browser.close();
   console.log(JSON.stringify(report, null, 1));

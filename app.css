@@ -273,6 +273,48 @@ body { background: var(--wall); color: var(--wall-ink); font-family: var(--ui); 
 .lk { width: 40px; height: 40px; border-radius: 50%; background: var(--soft); box-shadow: inset 0 0 0 1.5px var(--line); font-family: var(--ui); font-weight: 800; }
 .lk[aria-pressed="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
 .proto .fine { margin-block: 12px 14px; }
+.me-rows { padding-top: 6px; }
+.app .rowlink { width: 100%; text-align: start; }
+.count { flex: none; min-width: 28px; padding: 2px 9px; border-radius: 999px; background: var(--soft); font-family: var(--ui); font-size: 13px; font-weight: 800; text-align: center; }
+
+/* order details: what is missing, and the sums */
+.field select { width: 100%; min-height: 52px; padding: 14px; border: 1.5px solid var(--field); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: max(16px, var(--fs)); }
+.field select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
+.app[dir="rtl"] .field input[type="tel"] { text-align: right; }
+.field.bad input, .field.bad textarea, .field.bad select { border-color: var(--accent); }
+.err { font-size: var(--fs-sm); font-weight: 700; color: var(--accent); }
+.err[hidden] { display: none; }
+.form .hint, .me .hint { margin-inline: 0; }
+.hint.warn { margin-top: 12px; }
+.form .payrow { margin-top: 0; margin-bottom: 8px; }
+.tot.sum { display: grid; gap: 8px; align-items: stretch; }
+.sum p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sum p span { font-weight: 600; }
+.sum p b { font-size: var(--fs); }
+.sum p em { font-size: var(--fs-sm); text-align: end; opacity: .8; }
+.sum .sum-total { padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.sum .sum-total span { font-weight: 700; }
+.sum .sum-total b { font-size: 22px; }
+.app .sent-no { color: var(--ink); font-weight: 700; }
+
+/* orders, one past order, saved products */
+.ords { padding: 0 var(--pad); }
+.ord { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 84px; padding-block: 12px; border-bottom: 1px solid var(--line); text-align: start; }
+.ord .usual-pics { flex: none; gap: 0; }
+.ord .usual-pics span { width: 46px; height: 46px; padding: 6px; margin-inline-start: -16px; border: 2px solid var(--bg); }
+.ord .usual-pics span:first-child { margin-inline-start: 0; }
+.ord-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ord-txt b { font-size: var(--fs-name); font-weight: var(--w-b); line-height: 1.2; }
+.ord-txt small { font-size: var(--fs-sm); color: var(--mute); }
+.past { display: grid; gap: 12px; padding: 0 var(--pad); }
+.past-meta { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--primary); }
+.past-meta svg { width: 20px; height: 20px; stroke-width: 2.4; }
+.past .bubble { max-height: none; margin: 0; }
+.sh-fav { position: absolute; top: 14px; inset-inline-start: 14px; z-index: 2; background: var(--bg); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .5); }
+.app .sh-fav.on { color: var(--accent); }
+.sh-fav.on svg { fill: currentColor; }
+.app .sheet .sh-hero .pc-off { top: auto; bottom: 12px; inset-inline-start: 12px; }   /* the heart has the top corner; written this heavily to outweigh each look's own tag */
+.app img.gone { visibility: hidden; }
 
 /* welcome */
 .wel { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 40px 28px; text-align: center; }
@@ -667,7 +709,7 @@ body { background: var(--wall); color: var(--wall-ink); font-family: var(--ui); 
 /* The calligraphic face is for big words only; small headings stay in the plain one so they read at a glance. */
 .app[data-look="g"] .form h2, .app[data-look="g"] .me h2, .app[data-look="g"] .sh-body h3, .app[data-look="g"] .cats.page em { font-family: var(--font); font-weight: 700; }
 .app[data-look="g"] .sheet { background: #fff; }
-.app[data-look="g"] .sh-x { background: #fff; }
+.app[data-look="g"] .sh-x, .app[data-look="g"] .sh-fav { background: #fff; }
 .app[data-look="g"] .sh-hero { border-radius: 46% 54% 50% 50% / 56% 44% 56% 44%; }
 .app[data-look="g"] .sheet.fresh .sh-hero img { animation: g-pop .6s .12s cubic-bezier(.2, 1.3, .4, 1) both; }
 .app[data-look="g"] .sheet .foot { background: #fff; }
@@ -678,4 +720,13 @@ body { background: var(--wall); color: var(--wall-ink); font-family: var(--ui); 
   .app[data-look="g"] .view.in-fwd, .app[data-look="g"] .view.in-back, .app[data-look="g"] .plist .pc, .app[data-look="g"] .sheet.fresh .sh-hero img,
   .g-word, .g-fl, .g-deco, .app[data-look="g"] .tab .hit .ic { animation: none; }
   .app[data-look="g"], .app[data-look="g"] .bar, .app[data-look="g"] .foot, .g-wheel, .app .g-seat, .app[data-look="g"] .tab::before { transition: none; }
+}
+
+
+/* installed on an iPhone: the dock and the send button stay clear of the home bar */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .tab { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .foot { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .app[data-look="d"] .tab { bottom: max(14px, env(safe-area-inset-bottom)); }
+  .app[data-look="g"] .tab { bottom: max(12px, env(safe-area-inset-bottom)); }
 }
