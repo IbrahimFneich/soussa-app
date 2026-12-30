@@ -18,6 +18,7 @@ const url = 'file://' + (process.argv[2] || ROOT) + '/index.html';
       const key = size + '-' + look;
       const ctx = await browser.newContext({ viewport: vp, hasTouch: size === 'phone' });
       await ctx.route(/wa\.me|whatsapp/, r => r.abort());
+      await ctx.route(/supabase\.co/, r => r.abort());   // the tests never read or write the live shop: the app then runs from data.js
       const page = await ctx.newPage();
       page.setDefaultTimeout(6000);
       const errs = [];

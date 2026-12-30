@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff">
+<title>Market admin · Soussa Fresh Market</title>
+<link rel="icon" href="img/brand/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="adm" id="adm">
+  <header class="top">
+    <img class="logo" src="img/brand/logo-instagram.jpg" alt="Soussa Fresh Market" width="150" height="150">
+    <h1 id="title">Market admin</h1>
+    <button type="button" class="lang" id="langBtn" data-lang></button>
+  </header>
+  <p class="note"><span id="note"></span> <a class="shop" id="shopLink" href="./">Open the shop</a></p>
+  <nav class="dock" id="dock" aria-label="Admin"></nav>
+  <main id="main"><p class="blank">…</p></main>
+  <aside class="panel" id="panel" hidden></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+  // The built-in sample, kept aside before live.js puts the market's own shelf in its place: "put the sample shop back" uses it.
+  window.SOUSSA_SAMPLE = { rate: window.SOUSSA.rate, cats: window.SOUSSA.cats, products: window.SOUSSA.products, market: { instagram: (window.SOUSSA_CONFIG || {}).instagram || '' } };
+</script>
+<script src="live.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
