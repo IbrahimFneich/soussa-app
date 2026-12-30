@@ -388,6 +388,8 @@ const watchdog = setTimeout(() => {
     bad.products[1].pic = 'https://example.com/track.png';
     bad.products[2].id = 'x" onclick="window.__hit=1';
     bad.products[3].usd = '1; window.__hit=1';
+    bad.products[4].cat = 'constructor';   // a word every object answers to, but not a section
+    bad.products[5].cat = ['veg'];         // a list where a word belongs
     bad.cats[0].tint = 'red;background:url(https://example.com/x)';
     bad.cats[1].en = '<b>Fruits</b>';
     bad.market = { whatsapp: '"><script>window.__hit=1</script>', phone: 'javascript:alert(1)', instagram: 'a/b?c', areas: [{ id: 'z', en: '<i>x</i>', ar: '', feeUsd: '2' }], hours: { open: 'x', close: 3 } };
@@ -408,7 +410,8 @@ const watchdog = setTimeout(() => {
     await w.shop.waitForTimeout(350);
     expect(n, 'settings that do not fit are emptied', await w.shop.evaluate(() => [document.querySelectorAll('#view a[href^="tel:"]').length, document.querySelectorAll('#view a[href*="instagram.com"]').length,
       document.querySelector('#view a[href^="https://wa.me/"]').getAttribute('href').slice(0, 20)].join(' ')), '0 0 https://wa.me/?text=');
-    expect(n, 'a price that is not a number drops the product', (await w.shop.evaluate(() => window.SOUSSA.products.length)), 167);
+    expect(n, 'a product with a price that is not a number, or in a section that does not exist, is dropped', (await w.shop.evaluate(() => window.SOUSSA.products.length)), 165);
+    expect(n, 'every product left sits in a real section', await w.shop.evaluate(() => window.SOUSSA.products.filter((p) => !window.SOUSSA.cats.some((c) => c.id === p.cat)).length), 0);
     const adminState = await w.admin.evaluate(() => ({ hit: window.__hit, bad: document.querySelectorAll('#main img[src="x"], #main script').length }));
     expect(n, 'nor in the admin panel', JSON.stringify(adminState), '{"bad":0}');
     expect(n, 'no page error on either side', w.errs.join(' | '), '');

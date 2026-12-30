@@ -55,7 +55,7 @@ Three screens, in Arabic or English, made for a phone and wider on a computer.
 
 **Nothing from the database is trusted.** `live.js` rebuilds the document field by field before the app or the admin panel uses it: names lose the characters that could carry code, ids must be plain words, prices must be numbers, colours must be colours, a picture must come from the shop's own picture store.
 
-**It is an open demo.** There is no sign-in, and the admin link is in the app's Account tab while `demo` is `true`. Anyone can change products, prices and the number orders are sent to. Before real shoppers use it: add a sign-in to `admin.html` and change the two "open demo" rules in `db/schema.sql` from `to anon, authenticated` to `to authenticated`.
+**It is an open demo.** There is no sign-in, and the admin link is in the app's Account tab while `demo` is `true`. Anyone can change products, prices and the number orders are sent to. The worst case: someone changes that number, and a visitor who then sends an order sends her name and address to a stranger. Before real shoppers use it, close it. That takes three things, listed in `db/schema.sql`: a sign-in in `admin.html`, a list of who is an admin, and the two "open demo" rules rewritten to check that list. Changing the rules to `to authenticated` alone is not enough, because anyone can make an account while sign-ups are open.
 
 ## The market's settings: `config.js`
 
