@@ -32,7 +32,7 @@
   function cleanMarket(raw) {
     const m = raw && typeof raw === 'object' ? raw : {};
     const dial = (value) => (/^[0-9+ ()-]{0,24}$/.test(String(value || '')) ? String(value || '').trim() : '');
-    const seen = {};
+    const seen = Object.create(null);
     const areas = [];
     list(m.areas, 40).forEach((row) => {
       const names = row && typeof row === 'object' ? both(row, 40) : null;
@@ -59,7 +59,8 @@
     const rate = num(raw.rate, 1000, 10000000);
     if (rate === null) { return null; }
     const cats = [];
-    const catSeen = {};
+    // Look-ups with no inherited names: on a plain {} the word "constructor" would count as a section that exists.
+    const catSeen = Object.create(null);
     list(raw.cats, 60).forEach((row) => {
       const names = row && typeof row === 'object' ? both(row, 40) : null;
       const id = names ? slug(row.id) : '';
@@ -71,13 +72,14 @@
       cats.push(cat);
     });
     const products = [];
-    const seen = {};
+    const seen = Object.create(null);
     list(raw.products, 3000).forEach((row) => {
       const names = row && typeof row === 'object' ? both(row, 60) : null;
       const id = names ? slug(row.id) : '';
       const usd = names ? num(row.usd, 0.0001, 100000) : null;
-      if (!id || seen[id] || usd === null || !catSeen[row.cat] || (forShop && row.hid)) { return; }
-      const p = { id: id, cat: row.cat, en: names.en, ar: names.ar, usd: usd };
+      const cat = names ? slug(row.cat) : '';
+      if (!id || seen[id] || usd === null || !cat || !catSeen[cat] || (forShop && row.hid)) { return; }
+      const p = { id: id, cat: cat, en: names.en, ar: names.ar, usd: usd };
       if (Array.isArray(row.unit)) {
         const unit = both({ en: row.unit[0], ar: row.unit[1] }, 20);
         p.unit = unit ? [unit.en, unit.ar] : 'piece';

@@ -30,15 +30,22 @@ grant select, update on public.shop to anon, authenticated;
 create policy "anyone reads the shop" on public.shop
 for select to anon, authenticated using (true);
 
--- OPEN DEMO: there is no sign-in, so anyone who has the admin link can change the shop.
--- Before real shoppers use the app, replace "to anon, authenticated" with "to authenticated" here and below,
--- and add a sign-in to admin.html.
+-- OPEN DEMO: there is no sign-in, so anyone who has the admin link can change the shop,
+-- including the WhatsApp number that orders are sent to.
+-- To close it before real shoppers use the app, all three are needed:
+--   1. a sign-in in admin.html (Supabase Auth), with live.js sending the signed-in person's token;
+--   2. a list of who is an admin, for example a table public.shop_admins (user_id uuid primary key);
+--   3. both "open demo" rules rewritten for "to authenticated" only, with
+--      (select auth.uid()) in (select user_id from public.shop_admins) added to their checks.
+-- "to authenticated" alone is NOT enough: while sign-ups are open, anyone can make an account.
 create policy "open demo: anyone edits the shop" on public.shop
 for update to anon, authenticated using (id = 'live') with check (id = 'live');
 
--- Product pictures the admin uploads: small pictures only, never listed, replaced or removed from outside.
+-- Product pictures the admin uploads: small pictures only, under the plain names live.js gives them,
+-- never listed, replaced or removed from outside.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('pictures', 'pictures', true, 307200, array['image/webp', 'image/jpeg', 'image/png']);
 
 create policy "open demo: anyone adds a picture" on storage.objects
-for insert to anon, authenticated with check (bucket_id = 'pictures');
+for insert to anon, authenticated
+with check (bucket_id = 'pictures' and name ~ '^[a-z0-9]+-[a-z0-9]+\.(webp|jpg|png)$');
