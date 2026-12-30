@@ -4,8 +4,8 @@
    so a new version is picked up the next time the app opens online.
    Pictures and fonts: the kept copy first. They do not change under the same name; if a
    picture is replaced under its old name, raise the number in CACHE to drop the old copies. */
-const CACHE = 'soussa-v1';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'data.js', 'manifest.webmanifest',
+const CACHE = 'soussa-v2';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'data.js', 'live.js', 'manifest.webmanifest',
   'img/brand/logo-instagram.jpg', 'img/brand/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -23,7 +23,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') { return; }
   const url = new URL(request.url);
   const fonts = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (url.origin !== self.location.origin && !fonts) { return; }
+  // Pictures the market uploaded in the admin panel are kept like the built-in ones.
+  // The catalogue itself is never kept here: live.js keeps its own copy and asks for the newest.
+  const uploaded = url.pathname.indexOf('/storage/v1/object/public/pictures/') === 0;
+  if (url.origin !== self.location.origin && !fonts && !uploaded) { return; }
 
   const keep = (response) => {
     if (response.ok) {
@@ -33,7 +36,7 @@ self.addEventListener('fetch', (event) => {
     return response;
   };
 
-  if (fonts || url.pathname.includes('/img/')) {
+  if (fonts || uploaded || url.pathname.includes('/img/')) {
     event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then(keep)));
     return;
   }

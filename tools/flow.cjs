@@ -51,6 +51,7 @@ const watchdog = setTimeout(() => {
     // WhatsApp is never really opened: every try is counted and stopped.
     let waOpens = 0;
     await ctx.route(/wa\.me|whatsapp/, (route) => { waOpens += 1; route.abort(); });
+    await ctx.route(/supabase\.co/, (route) => route.abort());   // the tests never read or write the live shop: the app then runs from data.js
     ctx.on('page', (popup) => { if (popup !== ctx.pages()[0]) { setTimeout(() => popup.close().catch(() => {}), 400); } });
     if (opts.config) { await ctx.route('**/config.js', (route) => route.fulfill({ contentType: 'application/javascript', body: 'window.SOUSSA_CONFIG = ' + JSON.stringify(opts.config) + ';' })); }
     // The offline worker would answer for the page and hide the settings and failures a test sets up, so only the offline test keeps it.

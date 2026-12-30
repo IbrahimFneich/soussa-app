@@ -8,16 +8,22 @@
 
   const D = window.SOUSSA;
   const P = {};
-  D.products.forEach((p) => { P[p.id] = p; });
   const CAT = {};
-  D.cats.forEach((c) => { CAT[c.id] = c; });
   const KEY = 'soussa-app-v1';
   /* The market's own facts come from config.js. Every one of them may be empty: without a number
      WhatsApp asks the shopper which chat to send to, and without areas the market confirms the fee. */
   const C = Object.assign({ demo: true, whatsapp: '', phone: '', instagram: '', minOrderUsd: 0, areas: [], hours: null }, window.SOUSSA_CONFIG || {});
-  const WA = 'https://wa.me/' + String(C.whatsapp || '').replace(/\D/g, '') + '?text=';
+  const WA = () => 'https://wa.me/' + String(C.whatsapp || '').replace(/\D/g, '') + '?text=';
   const ZONE = {};
-  (C.areas || []).forEach((area) => { ZONE[area.id] = area; });
+  /* The catalogue and the market's settings can change while the app is open: the admin panel saves,
+     live.js fetches, applyLive() below takes it in. So the look-up tables are built by one function. */
+  function index() {
+    [P, CAT, ZONE].forEach((map) => Object.keys(map).forEach((key) => { delete map[key]; }));
+    D.products.forEach((p) => { P[p.id] = p; });
+    D.cats.forEach((c) => { CAT[c.id] = c; });
+    (C.areas || []).forEach((area) => { ZONE[area.id] = area; });
+  }
+  index();
   const KEEP_ORDERS = 30;
   /* A part of today can be chosen until this hour. Parts of the day, not clock hours: the market's
      hours are not known to the app, and the market confirms the time when it answers. */
@@ -86,6 +92,8 @@
       msgPhone: 'Phone', msgMiss: 'If something is not available', msgOrderNote: 'Order note',
       orderNo: 'Order', orders: 'My orders', ordersNone: 'Orders you send appear here.', sentWa: 'Sent on WhatsApp',
       sendAgain: 'Send it again on WhatsApp', someGone: 'Added. Some products are no longer sold and were left out.',
+      outStock: 'Out of stock', goneNow: 'Some products are no longer available and left your basket.',
+      adminLink: 'Market admin panel', adminSub: 'Demo: add products and change prices',
       saved: 'Saved', savedNone: 'Tap the heart on a product to keep it here.', unsave: 'Remove from saved',
       savedToast: 'Saved', unsavedToast: 'Removed from saved',
       recent: 'Recent searches', clear: 'Clear',
@@ -147,6 +155,8 @@
       msgPhone: 'الهاتف', msgMiss: 'إذا لم يتوفّر أحد الأغراض', msgOrderNote: 'ملاحظة على الطلب',
       orderNo: 'طلب', orders: 'طلباتي', ordersNone: 'الطلبات التي ترسلونها تظهر هنا.', sentWa: 'أُرسل عبر واتساب',
       sendAgain: 'إرساله من جديد عبر واتساب', someGone: 'أُضيفت الأغراض. بعضها لم يعد يُباع فلم يُضَف.',
+      outStock: 'غير متوفر الآن', goneNow: 'بعض المنتجات لم تعد متوفرة وأُزيلت من السلة.',
+      adminLink: 'لوحة إدارة المتجر', adminSub: 'نسخة تجريبية: إضافة منتجات وتغيير الأسعار',
       saved: 'المحفوظات', savedNone: 'اضغطوا على القلب في صفحة المنتج ليبقى هنا.', unsave: 'إزالة من المحفوظات',
       savedToast: 'تم الحفظ', unsavedToast: 'أُزيل من المحفوظات',
       recent: 'آخر ما بحثتم عنه', clear: 'مسح',
@@ -205,7 +215,7 @@
     const out = {};
     Object.keys(cart || {}).forEach((id) => {
       const line = cart[id];
-      if (P[id] && line && line.q > 0) { out[id] = { q: Number(line.q), opts: line.opts || {}, note: String(line.note || '') }; }
+      if (P[id] && !P[id].out && line && line.q > 0) { out[id] = { q: Number(line.q), opts: line.opts || {}, note: String(line.note || '') }; }
     });
     return out;
   }
@@ -355,12 +365,13 @@
   function pic(id, cls) {
     const p = P[id];
     if (p && p.nopic) { return '<span class="nopic ' + (cls || '') + '">' + I.tag + '</span>'; }
-    return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="img/p/' + id + '.webp" alt="" width="440" height="440" loading="lazy" decoding="async">';
+    return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + (p && p.pic ? p.pic : 'img/p/' + id + '.webp') + '" alt="" width="440" height="440" loading="lazy" decoding="async">';
   }
   const logo = (cls) => '<img class="' + cls + '" src="img/brand/logo-instagram.jpg" alt="Soussa Fresh Market" width="150" height="150">';
 
   /* ---------- shared pieces ---------- */
   function ctl(p) {
+    if (p.out) { return '<span class="out">' + t('outStock') + '</span>'; }
     const q = qty(p.id);
     if (!q) {
       return '<button type="button" class="add" data-add="' + p.id + '" aria-label="' + t('add') + ' ' + esc(nm(p)) + '">' + I.plus + '<span>' + t('add') + '</span></button>';
@@ -379,7 +390,7 @@
       '<small class="pc-unit">' + unitLabel(p) + '</small>' + price(p) +
       '<span class="pc-ctl" data-ctl="' + p.id + '">' + ctl(p) + '</span></article>';
   }
-  const plist = (ids, cls) => '<div class="plist ' + (cls || '') + '">' + ids.map((id, i) => pc(P[id], i)).join('') + '</div>';
+  const plist = (ids, cls) => '<div class="plist ' + (cls || '') + '">' + ids.filter((id) => P[id]).map((id, i) => pc(P[id], i)).join('') + '</div>';
   function cats(cls) {
     return '<div class="cats ' + cls + '">' + D.cats.map((c) => {
       const count = D.products.filter((p) => p.cat === c.id).length;
@@ -407,46 +418,59 @@
 
   /* ---------- home, one per look ---------- */
   const offerIds = () => D.products.filter((p) => p.was).map((p) => p.id);
+  /* The home screens name their favourite products, but the market can hide or remove any of them in the
+     admin panel. So every name is only a wish: a missing one gives way to the next product that fits. */
+  const star = (id, catId) => P[id] || D.products.find((p) => p.cat === catId && !p.nopic) || D.products.find((p) => p.was) || D.products[0];
+  const hero = () => D.products.find((p) => p.deal) || D.products.find((p) => p.was) || D.products[0];
+  const heroSub = () => (hero().id === 'choco-king' ? t('sixFor') : unitLabel(hero()));
+  // A titled row of products. Names that are gone are filled from the same section, most ordered first.
+  function rail(title, catId, ids, cls) {
+    const got = ids.filter((id) => P[id]);
+    D.products.filter((p) => p.cat === catId && !got.includes(p.id)).sort((a, b) => (b.pop || 0) - (a.pop || 0))
+      .slice(0, ids.length - got.length).forEach((p) => got.push(p.id));
+    if (!got.length) { return ''; }
+    return (CAT[catId] ? head(title, 'cat/' + catId) : '<div class="hd"><h2>' + title + '</h2></div>') + plist(got, cls);
+  }
   const HOME = {
     a() {
-      const tom = P.tomatoes;
+      const tom = star('tomatoes', 'veg');
       return '<header class="h-top">' + logo('h-logo') + '<div class="h-slot"><small>' + t('deliver') + '</small><b>' + t(nextSlot()) + '</b></div>' + langBtn() + '</header>' +
         '<h1 class="a-hello"><small>' + t('hello') + '</small>' + t('cooking') + '</h1>' + searchBtn() +
         '<section class="a-offer"><span class="a-tag">Soussa Offer</span><h2>' + nm(tom) + '<span class="a-big"><b>' + lbp(tom.usd) + '</b> <i>' + cur() + '</i></span><small>' + unitLabel(tom) + ' · ' + t('until') + '</small></h2>' +
-        '<button type="button" class="a-cta" data-tab="offers">' + t('shopOffers') + '</button>' + pic('tomatoes', 'a-offer-img') + '</section>' +
+        '<button type="button" class="a-cta" data-tab="offers">' + t('shopOffers') + '</button>' + pic(tom.id, 'a-offer-img') + '</section>' +
         head(t('sections'), 'sections', true) + cats('home') +
-        head(t('fresh'), 'cat/veg') + plist(['tomatoes', 'cucumber', 'parsley', 'strawberries', 'pita', 'milk'], 'rail') +
-        head(t('butcher'), 'cat/meat') + plist(['minced-beef', 'chicken-breast', 'kafta', 'mixed-grill'], 'rail');
+        rail(t('fresh'), 'veg', ['tomatoes', 'cucumber', 'parsley', 'strawberries', 'pita', 'milk'], 'rail') +
+        rail(t('butcher'), 'meat', ['minced-beef', 'chicken-breast', 'kafta', 'mixed-grill'], 'rail');
     },
     b() {
       return '<header class="b-top">' + logo('b-logo') + '<div class="b-name"><b>Soussa</b><small>Fresh Market</small></div>' +
         '<button type="button" class="b-find" data-go="search" aria-label="' + t('searchTitle') + '">' + I.search + '</button>' + langBtn() + '</header>' +
         '<p class="b-ticker">' + t('still') + '</p>' +
-        '<section class="b-hero"><span class="b-stamp">Soussa Offer</span><p class="b-what">' + nm(P['choco-king']) + '</p>' +
-        '<p class="b-big">295,000 <i>' + cur() + '</i></p><p class="b-sub">' + t('sixFor') + '</p>' +
-        '<span class="b-heroctl" data-ctl="choco-king">' + ctl(P['choco-king']) + '</span></section>' +
+        '<section class="b-hero"><span class="b-stamp">Soussa Offer</span><p class="b-what">' + nm(hero()) + '</p>' +
+        '<p class="b-big">' + lbp(hero().usd) + ' <i>' + cur() + '</i></p><p class="b-sub">' + heroSub() + '</p>' +
+        '<span class="b-heroctl" data-ctl="' + hero().id + '">' + ctl(hero()) + '</span></section>' +
         cats('home') + head(t('weekOffers'), 'offers', true) + plist(offerIds().concat(['pita']));
     },
     c() {
-      const m = P['minced-beef'];
+      const m = star('minced-beef', 'meat');
       return '<header class="c-top">' + logo('c-logo') + '<div class="c-name"><b>Soussa</b><span>Fresh Market</span></div>' + langBtn() + '</header>' +
         '<p class="c-strip"><span>' + t('deliver') + '</span><b>' + t(nextSlot()) + '</b><span>' + t('homeAddr') + '</span></p>' + searchBtn() + cats('home') +
         '<section class="c-label"><header><span>' + t('butcher') + '</span><span>Soussa Fresh Market</span></header>' +
-        '<div class="c-lb">' + pic('minced-beef') + '<div><h3>' + nm(m) + '</h3><p class="c-calc"><span>0.500 ' + t('kgShort') + '</span><span>×</span><span>' + lbp(m.usd) + '</span></p>' +
+        '<div class="c-lb">' + pic(m.id) + '<div><h3>' + nm(m) + '</h3><p class="c-calc"><span>0.500 ' + t('kgShort') + '</span><span>×</span><span>' + lbp(m.usd) + '</span></p>' +
         '<p class="c-total"><b>' + lbp(m.usd / 2) + '</b> <i>' + cur() + '</i></p></div></div><div class="c-bars" aria-hidden="true"></div>' +
-        '<button type="button" class="c-cta" data-open="minced-beef">' + I.knife + '<span>' + t('orderCut') + '</span></button></section>' +
-        head(t('fresh'), 'cat/veg') + plist(['tomatoes', 'cucumber', 'parsley', 'eggs', 'pita', 'olive-oil']);
+        '<button type="button" class="c-cta" data-open="' + m.id + '">' + I.knife + '<span>' + t('orderCut') + '</span></button></section>' +
+        rail(t('fresh'), 'veg', ['tomatoes', 'cucumber', 'parsley', 'eggs', 'pita', 'olive-oil']);
     },
     d() {
-      const tom = P.tomatoes;
+      const tom = star('tomatoes', 'veg');
       return '<header class="d-top"><span class="d-pin">' + I.pin + '<span>' + t('deliver') + ' · ' + t(nextSlot()) + '</span></span>' + langBtn() + '</header>' +
         '<h1 class="d-h1">' + t('fromMarket') + '</h1>' + searchBtn() +
         '<section class="d-arch"><p class="d-eye">' + t('weekOffers') + '</p><h2>' + nm(tom) + '<span><b>' + lbp(tom.usd) + '</b> <i>' + cur() + '</i></span></h2>' +
         '<button type="button" class="d-cta" data-tab="offers">' + t('shopOffers') + '</button>' +
         '<div class="d-veg">' + pic('parsley', 'v1') + pic('tomatoes', 'v2') + pic('lemon', 'v3') + '</div></section>' +
         head(t('sections'), 'sections', true) + cats('home') +
-        head(t('fresh'), 'cat/fruit') + plist(['strawberries', 'lemon', 'mint', 'figs']) +
-        head(t('butcher'), 'cat/meat') + plist(['minced-beef', 'lamb-chops']);
+        rail(t('fresh'), 'fruit', ['strawberries', 'lemon', 'mint', 'figs']) +
+        rail(t('butcher'), 'meat', ['minced-beef', 'lamb-chops']);
     },
     e() {
       return '<header class="e-top">' + logo('e-logo') + '<b>Soussa<br>Fresh Market</b>' +
@@ -457,14 +481,14 @@
         '<h2 class="e-h">' + t('weekOffers') + '</h2>' + plist(offerIds());
     },
     f() {
-      const o = P.orange;
+      const o = star('orange', 'fruit');
       return '<header class="f-top">' + logo('f-logo') + '<b>soussafreshmarket</b>' + langBtn() + '</header>' + cats('home') +
         '<article class="f-post"><header>' + logo('f-av') + '<div><b>Soussa Fresh Market</b><small>Soussa Offer · ' + t('until') + '</small></div></header>' +
-        '<button type="button" class="f-media" data-open="orange" aria-label="' + esc(nm(o)) + '">' + pic('orange', 'f-m1') +
+        '<button type="button" class="f-media" data-open="' + o.id + '" aria-label="' + esc(nm(o)) + '">' + pic(o.id, 'f-m1') +
         '<span class="f-cap"><span>' + nm(o) + '</span><span>' + lbp(o.usd) + ' ' + cur() + '</span></span></button>' +
-        '<footer>' + favBtn('orange', 'f-like') +
-        '<span class="f-buy" data-ctl="orange">' + ctl(o) + '</span></footer></article>' +
-        head(t('fresh'), 'cat/veg') + plist(['banana', 'milk', 'cucumber', 'rotisserie', 'strawberries', 'pita']);
+        '<footer>' + favBtn(o.id, 'f-like') +
+        '<span class="f-buy" data-ctl="' + o.id + '">' + ctl(o) + '</span></footer></article>' +
+        rail(t('fresh'), 'veg', ['banana', 'milk', 'cucumber', 'rotisserie', 'strawberries', 'pita']);
     },
     g() {
       const c = D.cats[dialIdx()];
@@ -571,10 +595,10 @@
       plist(items.map((p) => p.id));
   }
   function vOffers() {
-    const k = P['choco-king'];
+    const k = hero();
     return bar('Soussa Offer') + '<p class="lead">' + t('still') + '</p>' +
-      '<section class="deal"><span class="deal-tag">Soussa Offer</span><h2>' + nm(k) + '</h2><p class="deal-big">295,000 <i>' + cur() + '</i></p>' +
-      '<p class="deal-sub">' + t('sixFor') + '</p><span class="deal-ctl" data-ctl="choco-king">' + ctl(k) + '</span></section>' +
+      '<section class="deal"><span class="deal-tag">Soussa Offer</span><h2>' + nm(k) + '</h2><p class="deal-big">' + lbp(k.usd) + ' <i>' + cur() + '</i></p>' +
+      '<p class="deal-sub">' + heroSub() + '</p><span class="deal-ctl" data-ctl="' + k.id + '">' + ctl(k) + '</span></section>' +
       '<div class="hd"><h2>' + t('weekOffers') + '</h2></div>' + plist(offerIds());
   }
   function norm(s) {
@@ -695,14 +719,14 @@
       '<h2>' + t('pay') + '</h2><p class="payrow">' + I.cash + '<span><b>' + t(pr.mode === 'delivery' ? 'codShort' : 'codPickShort') + '</b></span></p>' +
       '<div class="seg2">' + pick('data-pay', 'lbp', pr.pay === 'lbp', t('p_lbp')) + pick('data-pay', 'usd', pr.pay === 'usd', t('p_usd')) + '</div></div>' +
       sumBlock() + '<p class="fine">' + t('estNote') + '</p>' +
-      '<div class="foot"><a class="btn wa" id="waLink" data-send target="_blank" rel="noopener" href="' + WA + encodeURIComponent(message(orderNo(S.seq + 1))) + '">' + I.chat + '<span>' + t('sendWa') + '</span></a></div>';
+      '<div class="foot"><a class="btn wa" id="waLink" data-send target="_blank" rel="noopener" href="' + WA() + encodeURIComponent(message(orderNo(S.seq + 1))) + '">' + I.chat + '<span>' + t('sendWa') + '</span></a></div>';
   }
   function vSent() {
     const order = S.orders[0];
     return '<div class="sent"><span class="sent-ic">' + I.check + '</span><h1>' + t('sentTitle') + '</h1>' +
       (order && order.n ? '<p class="sent-no">' + t('orderNo') + ' <b dir="ltr">' + order.n + '</b></p>' : '') + '<p>' + t('sentSub') + '</p>' +
       '<pre class="bubble" id="msg" dir="auto">' + esc(lastMsg) + '</pre>' +
-      '<a class="btn wa" target="_blank" rel="noopener" href="' + WA + encodeURIComponent(lastMsg) + '">' + I.chat + '<span>' + t('openWaAgain') + '</span></a>' +
+      '<a class="btn wa" target="_blank" rel="noopener" href="' + WA() + encodeURIComponent(lastMsg) + '">' + I.chat + '<span>' + t('openWaAgain') + '</span></a>' +
       '<button type="button" class="btn ghost" data-copy>' + I.copy + '<span>' + t('copyMsg') + '</span></button>' +
       '<button type="button" class="btn ghost" data-tab="home">' + t('backHome') + '</button></div>';
   }
@@ -724,7 +748,7 @@
       '<p class="past-meta">' + I.check + '<span>' + (order.at ? t('sentWa') + ' · ' + dayText(order.at) : t('usualSub')) + '</span></p>' +
       (order.msg ? '<pre class="bubble" dir="auto">' + esc(order.msg) + '</pre>' : '') +
       '<button type="button" class="btn" data-again="' + index + '">' + I.repeat + '<span>' + t('orderAgain') + '</span></button>' +
-      (order.msg ? '<a class="btn wa" target="_blank" rel="noopener" href="' + WA + encodeURIComponent(order.msg) + '">' + I.chat + '<span>' + t('sendAgain') + '</span></a>' +
+      (order.msg ? '<a class="btn wa" target="_blank" rel="noopener" href="' + WA() + encodeURIComponent(order.msg) + '">' + I.chat + '<span>' + t('sendAgain') + '</span></a>' +
         '<button type="button" class="btn ghost" data-copy="' + index + '">' + I.copy + '<span>' + t('copyMsg') + '</span></button>' : '') + '</div>' +
       (order.msg ? '' : plist(living(order.lines)));
   }
@@ -761,11 +785,11 @@
       '<section><h2>' + t('language') + '</h2><div class="seg2"><button type="button" class="chip" data-lang="ar" lang="ar" aria-pressed="' + (lang() === 'ar') + '">العربية</button>' +
       '<button type="button" class="chip" data-lang="en" lang="en" aria-pressed="' + (lang() === 'en') + '">English</button></div></section>' +
       '<section><h2>' + t('help') + '</h2>' + helpRows() + '</section>' + installRows() +
-      '<section class="proto"><h2>' + t('look') + '</h2><div class="lk-row">' + lookChips() + '</div>' + (C.demo ? '<p class="fine flat">' + t('about') + '</p>' : '') +
+      '<section class="proto">' + (C.demo ? '<a class="rowlink" href="admin.html">' + I.list + '<span><b>' + t('adminLink') + '</b><small>' + t('adminSub') + '</small></span>' + I.next + '</a>' : '') + '<h2>' + t('look') + '</h2><div class="lk-row">' + lookChips() + '</div>' + (C.demo ? '<p class="fine flat">' + t('about') + '</p>' : '') +
       '<button type="button" class="btn ghost" data-restart>' + t('clearData') + '</button></section></div>';
   }
   function helpRows() {
-    return '<a class="rowlink" target="_blank" rel="noopener" href="' + WA + encodeURIComponent(t('helpHi')) + '">' + I.chat + '<span><b>' + t('waMarket') + '</b></span>' + I.next + '</a>' +
+    return '<a class="rowlink" target="_blank" rel="noopener" href="' + WA() + encodeURIComponent(t('helpHi')) + '">' + I.chat + '<span><b>' + t('waMarket') + '</b></span>' + I.next + '</a>' +
       (C.phone
         ? '<a class="rowlink" href="tel:' + esc(String(C.phone).replace(/[^\d+]/g, '')) + '">' + I.phone + '<span><b>' + t('callMarket') + '</b><small dir="ltr">' + esc(C.phone) + '</small></span>' + I.next + '</a>'
         : '<p class="rowlink off">' + I.phone + '<span><b>' + t('callMarket') + '</b><small>' + t('phoneSoon') + '</small></span></p>') +
@@ -796,7 +820,7 @@
         '<button type="button" class="chip" data-opt="' + g.k + ':' + o[0] + '" aria-pressed="' + (sheet.opts[g.k] === o[0]) + '">' + o[lang() === 'ar' ? 2 : 1] + '</button>').join('') + '</div>').join('') +
       '<label class="field" for="sh-note"><span>' + t(note[0]) + '</span><textarea id="sh-note" rows="2" data-field="note" placeholder="' + esc(t(note[1])) + '">' + esc(sheet.note) + '</textarea></label></div>' +
       '<footer class="foot"><span class="foot-sum"><small>' + t('total') + '</small><b>' + lbp(p.usd * sheet.q) + ' <i>' + cur() + '</i></b></span>' +
-      '<button type="button" class="btn" data-commit>' + t(qty(p.id) ? 'update' : 'addBasket') + '</button></footer>';
+      (p.out ? '<button type="button" class="btn" disabled>' + t('outStock') + '</button>' : '<button type="button" class="btn" data-commit>' + t(qty(p.id) ? 'update' : 'addBasket') + '</button>') + '</footer>';
   }
 
   /* ---------- drawing ---------- */
@@ -895,7 +919,7 @@
     } catch (e) { /* no history in this frame: the arrows on screen still work */ }
   }
   function stepBack() {
-    if (sheet) { sheet = null; app.classList.remove('sheet-open'); return; }
+    if (sheet) { sheet = null; app.classList.remove('sheet-open'); applyLive(); return; }
     showErr = false;
     route = stack.pop() || 'home';
   }
@@ -995,6 +1019,7 @@
     sheet = null;
     app.classList.remove('sheet-open');
     syncHist();
+    applyLive();
   }
   function redrawSheet() {
     const top = sheetEl.scrollTop;
@@ -1153,7 +1178,7 @@
       // The link itself opens WhatsApp. The order is numbered and kept first, so it is not lost when the phone leaves the app.
       const number = orderNo(S.seq + 1);
       lastMsg = message(number);
-      el.href = WA + encodeURIComponent(lastMsg);
+      el.href = WA() + encodeURIComponent(lastMsg);
       S.seq += 1;
       S.orders = [{ n: number, at: Date.now(), lines: cleanCart(S.cart), usd: totalUsd(), lbp: totalLbp(), msg: lastMsg }].concat(S.orders).slice(0, KEEP_ORDERS);
       S.cart = {};
@@ -1194,7 +1219,7 @@
       note.textContent = err ? t(err) : '';
     }
     const link = document.getElementById('waLink');
-    if (link) { link.href = WA + encodeURIComponent(message(orderNo(S.seq + 1))); }
+    if (link) { link.href = WA() + encodeURIComponent(message(orderNo(S.seq + 1))); }
   });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && sheet) { closeSheet(); } });
 
@@ -1241,6 +1266,31 @@
     if (hit && hit[1] !== S.look) { setLook(hit[1]); }
   }
 
+  /* ---------- the live shop ---------- */
+  /* live.js hands over a checked catalogue when the app opens and whenever the market saves a change.
+     It is never taken in under a cursor or under an open product sheet: it waits, and the next time a
+     box is left or the sheet closes it goes in. What left the shelf leaves the basket, and says so. */
+  let waiting = null;
+  function applyLive(shop) {
+    if (shop) { waiting = shop; }
+    const at = document.activeElement;
+    if (!waiting || sheet || (at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) { return; }
+    const next = waiting;
+    waiting = null;
+    D.rate = next.rate;
+    D.cats = next.cats;
+    D.products = next.products;
+    Object.assign(C, next.market);
+    index();
+    const lines = cartIds().length;
+    S.cart = cleanCart(S.cart);
+    if (!ZONE[S.profile.zone]) { S.profile.zone = ''; }
+    save();
+    render(true);
+    if (cartIds().length < lines) { toast(t('goneNow')); }
+  }
+  document.addEventListener('focusout', () => setTimeout(applyLive, 0));
+
   /* ---------- start ---------- */
   function start(kept) {
     let saved = null;
@@ -1257,6 +1307,7 @@
     try { hist = (history.state && history.state.soussa) || 0; } catch (e) { hist = 0; }
     render();
     syncHist();
+    if (window.SOUSSA_LIVE) { window.SOUSSA_LIVE.watch(applyLive); }
     // The service worker keeps a copy of the app, so it opens without internet. It needs a real web address.
     // Inside an embedded page even asking for it can be refused, so the whole step is allowed to fail.
     try {

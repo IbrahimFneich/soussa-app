@@ -46,6 +46,7 @@ const check = () => {
   for (const look of looks) for (const lang of langs) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
     await ctx.route(/wa\.me|whatsapp/, r => r.abort());
+    await ctx.route(/supabase\.co/, r => r.abort());   // the tests never read or write the live shop: the app then runs from data.js
     const page = await ctx.newPage();
     const key = look + '-' + lang;
     const errs = [];

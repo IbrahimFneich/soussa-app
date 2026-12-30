@@ -184,6 +184,9 @@ body { background: var(--wall); color: var(--wall-ink); font-family: var(--ui); 
 .pc-ctl { grid-area: well; align-self: end; justify-self: end; position: relative; z-index: 1; margin: 8px; }
 .add { display: grid; place-items: center; width: var(--ctl); height: var(--ctl); border-radius: var(--r-btn); background: var(--primary); color: var(--on-primary); box-shadow: 0 8px 16px -10px rgba(0, 0, 0, .55); }
 .add span { display: none; }
+.out { display: inline-block; padding: 7px 10px; border-radius: var(--r-btn); background: var(--bg); border: 1px solid var(--line); color: var(--mute); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+.pc:has(.out) .pc-well img { opacity: .42; }
+.app .btn:disabled { background: var(--soft); color: var(--mute); box-shadow: none; cursor: default; transform: none; }
 .add svg, .stp svg { width: 20px; height: 20px; stroke-width: 2.4; }
 .stp { display: inline-flex; align-items: center; height: var(--ctl); border-radius: var(--r-btn); background: var(--primary); color: var(--on-primary); box-shadow: 0 8px 16px -10px rgba(0, 0, 0, .55); animation: pop .22s ease; }
 .stp button { display: grid; place-items: center; width: 40px; height: 100%; }

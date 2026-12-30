@@ -27,5 +27,12 @@ window.SOUSSA_CONFIG = {
   areas: [],
 
   // Opening hours, the same every day, on a 24-hour clock: { open: 8, close: 21 }. Half past is .5
-  hours: null
+  hours: null,
+
+  /* The live shop: where the admin panel (admin.html) saves and where every phone reads from.
+     Once the market has saved its number, areas, hours and prices there, those win over the values above.
+     Both values are public by design: the key only opens what the database's own rules allow.
+     Leave both empty and the app runs from data.js alone, with no admin panel. */
+  liveUrl: 'https://fgzxmehtknidcqjlbwzf.supabase.co',
+  liveKey: 'sb_publishable_oZLu0sxXfM0_FSmJ9xInmA_m2u8_XYE'   // a publishable key, made to be shipped in a web page. gitleaks:allow
 };
