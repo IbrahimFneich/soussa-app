@@ -17,22 +17,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="lookFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="desk.css" media="(min-width: 1000px)">
 </head>
 <body>
 <div class="stage">
-  <aside class="side" aria-label="Prototype controls">
-    <p class="side-eye">Prototype</p>
-    <h1>Soussa Fresh Market app</h1>
-    <p class="side-sub">Use it like a phone. Products and prices are samples. The order opens as a WhatsApp message.</p>
-    <h2>Look</h2>
-    <div class="side-looks" id="sideLooks"></div>
-    <h2>Language</h2>
-    <div class="side-seg">
-      <button type="button" data-lang="ar" lang="ar">العربية</button>
-      <button type="button" data-lang="en">English</button>
+  <div class="pbar" dir="ltr" role="group" aria-label="Prototype controls">
+    <b>Prototype</b><span>Look</span>
+    <div class="pbar-looks" id="sideLooks"></div><span class="pbar-name" id="lookName"></span>
+    <div class="pbar-end">
+      <span class="pbar-view">View</span>
+      <div class="pbar-seg pbar-view" role="group" aria-label="View"><button type="button" data-view="desk">Desktop</button><button type="button" data-view="phone">Phone</button></div>
+      <button type="button" class="pbar-restart" data-restart>Start again</button>
     </div>
-    <button type="button" class="side-restart" data-restart>Start again from the welcome screen</button>
-  </aside>
+  </div>
   <div class="phone"><div class="app" id="app" data-look="a"></div></div>
 </div>
 <script src="config.js"></script>

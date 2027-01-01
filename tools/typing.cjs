@@ -1,5 +1,6 @@
 // Types the way a person does: real taps and real key presses, never a direct fill.
-// Covers every text box of the prototype, in every look, at phone and wide size.
+// Covers every text box of the phone layout, in every look: on a phone, and in the phone frame that a
+// wide window shows when the strip above it says Phone. The desktop layout has its own test, desk.cjs.
 const os = require('os');
 const path = require('path');
 // Playwright sits in nvm's node 16 global folder on the machine this was written on, and the
@@ -25,6 +26,7 @@ const url = 'file://' + (process.argv[2] || ROOT) + '/index.html';
       try {
       page.on('pageerror', e => errs.push(e.message));
       await page.goto(url + '#look-' + look, { waitUntil: 'networkidle' });
+      if (size === 'wide') { await page.click('.pbar [data-view="phone"]'); await page.waitForTimeout(300); }
       const lang = look === 'c' || look === 'e' || look === 'g' ? 'ar' : 'en';
       await page.click(`#app [data-pick-lang="${lang}"]`);
       await page.waitForTimeout(350);
@@ -34,7 +36,7 @@ const url = 'file://' + (process.argv[2] || ROOT) + '/index.html';
 
       // a tap on empty space must not redraw the screen
       await page.evaluate(() => { document.getElementById('view').firstElementChild.setAttribute('data-mark', '1'); });
-      await page.mouse.click(vp.width / 2 + (size === 'wide' ? 170 : 0), 30);
+      await page.mouse.click(vp.width / 2, size === 'wide' ? 92 : 30);   // the same spot of the app: in a wide window the phone sits under the strip
       expect(key, 'stray tap keeps the screen', await page.evaluate(() => !!document.querySelector('#view [data-mark]')), true);
 
       // search: arrive with the cursor in the field, type at once, then tap and type more
@@ -100,8 +102,8 @@ const url = 'file://' + (process.argv[2] || ROOT) + '/index.html';
       await page.waitForTimeout(300);
       expect(key, 'look button still switches', await page.evaluate(() => document.getElementById('app').dataset.look), other);
       if (size === 'wide') {
-        await page.click(`.side [data-set-look="${look}"]`);
-        expect(key, 'side look button switches', await page.evaluate(() => document.getElementById('app').dataset.look), look);
+        await page.click(`.pbar [data-set-look="${look}"]`);
+        expect(key, 'strip look button switches', await page.evaluate(() => document.getElementById('app').dataset.look), look);
       }
       expect(key, 'no page errors', errs.join(';'), '');
       } catch (e) { fails.push(key + ' stopped: ' + String(e.message).split('\n')[0]); }
