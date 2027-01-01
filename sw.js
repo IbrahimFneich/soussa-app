@@ -4,8 +4,8 @@
    so a new version is picked up the next time the app opens online.
    Pictures and fonts: the kept copy first. They do not change under the same name; if a
    picture is replaced under its old name, raise the number in CACHE to drop the old copies. */
-const CACHE = 'soussa-v2';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'data.js', 'live.js', 'manifest.webmanifest',
+const CACHE = 'soussa-v3';
+const SHELL = ['./', 'index.html', 'app.css', 'desk.css', 'app.js', 'config.js', 'data.js', 'live.js', 'manifest.webmanifest',
   'img/brand/logo-instagram.jpg', 'img/brand/icon-192.png'];
 
 self.addEventListener('install', (event) => {

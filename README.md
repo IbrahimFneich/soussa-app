@@ -1,6 +1,6 @@
 # Soussa Fresh Market app
 
-A shopping app for Soussa Fresh Market, a Lebanese market: groceries, vegetables, the butcher, chicken, fish, dairy and more. A shopper fills a basket and sends the order to the market on WhatsApp. It installs on a phone like an app and works without internet.
+A shopping app for Soussa Fresh Market, a Lebanese market: groceries, vegetables, the butcher, chicken, fish, dairy and more. A shopper fills a basket and sends the order to the market on WhatsApp. It installs on a phone like an app and works without internet. On a computer it is laid out as a web shop.
 
 The market runs it from an admin panel: add a product, change a price, set an offer, mark something out of stock, and every phone follows within about 20 seconds.
 
@@ -34,8 +34,22 @@ It runs on sample products and prices until the market enters its own. See "What
 - Opens without internet after the first visit. Pictures seen before are kept; one never seen leaves a quiet empty tile.
 
 **Looks**
-- Seven looks (A to G) share every screen. Switch in the Account tab, on the welcome screen, beside the phone on a wide screen, or with `#look-a` to `#look-g` at the end of the address.
+- Seven looks (A to G) share every screen. Switch in the Account tab, on the welcome screen, in the strip above the shop on a wide screen, or with `#look-a` to `#look-g` at the end of the address.
 - Look G, "The tray", is the one that moves. With "reduce motion" on, it is still.
+
+## On a computer: the desktop layout
+
+From a window 1000 px wide, the same app is drawn as a web shop. Phones and small tablets are not changed by it.
+
+- **Top bar** in place of the tab bar: the search box, Offers, My orders, Saved, Account, the language, and a basket button with the number of products and the total.
+- **Home**: the sections in one row, the offer of the week with two smaller ones, then rows of products.
+- **Search**: typing in the top bar opens the results under it. The box is emptied on leaving them.
+- **A product** opens as a dialog in the middle, the picture beside the choices.
+- **The basket** slides in from the side over the screen that was open. Continue leads to the order, with the form on one side and the order, the sums and the send button on the other.
+- **The seven looks** keep their colours, type, shapes and product card. Looks C and E list products in rows, so they show three and two in a row; the others show six. The phone home of each look (the tray of look G, the stories of look F) stays on the phone.
+- **The strip above the shop** belongs to the prototype: the look, a switch between Desktop and Phone (the phone in its frame, for showing it on a laptop), and Start again. The choice of view is remembered.
+
+The layout is in `desk.css`, which the page loads only from 1000 px. It applies while `<html>` has the class `desk`.
 
 ## The admin panel: `admin.html`
 
@@ -90,6 +104,7 @@ Replace the stand-ins with the market's own photos, prices and settings before a
 | File | What it is |
 |:--|:--|
 | `index.html`, `app.css`, `app.js` | The app. No build step, no framework. |
+| `desk.css` | The desktop layout, for windows from 1000 px wide. |
 | `admin.html`, `admin.css`, `admin.js` | The admin panel. |
 | `live.js` | Reads and writes the live shop, checks everything that comes from it, keeps the last copy on the phone. Used by both the app and the admin panel. |
 | `db/schema.sql` | The database: one table with one row, the picture store, and the rules on who may read and write. |
@@ -101,10 +116,11 @@ Replace the stand-ins with the market's own photos, prices and settings before a
 | `tools/build_catalog.py` | Rebuilds `data.js` and the pictures: `python3 -I tools/build_catalog.py <a cache folder>`. Needs Pillow and `cwebp`. |
 | `tools/flow.cjs` | Uses the app like a shopper and checks what it does: the order and its message, kept orders, saved products, search, the back button, the settings, an old saved state, working offline. |
 | `tools/admin.cjs` | The market and a shopper together: a change made in the admin panel shows in the shop. Prices, a new product with a picture, offers, out of stock, hidden, sections, settings, two people saving at once, a database that is down, and a catalogue full of hostile text. It talks to a stand-in database, never the live one. |
-| `tools/typing.cjs` | Types into every text box with real taps and key presses, in every look. |
+| `tools/typing.cjs` | Types into every text box of the phone layout with real taps and key presses, in every look. |
+| `tools/desk.cjs` | Uses the desktop layout with real clicks and key presses, in every look: the top bar and its search, the product dialog, the basket drawer, the order in two columns, the strip, narrow and very wide windows. |
 | `tools/walk.cjs` | Walks every screen of every look in both languages and saves pictures: `node tools/walk.cjs <a folder for the pictures>`. |
 
-The four test scripts need Playwright and Node 18 or newer. None of them reads or writes the live shop. They look for Playwright where it sits on the machine they were written on; set `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_BROWSER` to point elsewhere.
+The five test scripts need Playwright and Node 18 or newer. None of them reads or writes the live shop. They look for Playwright where it sits on the machine they were written on; set `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_BROWSER` to point elsewhere.
 
 After replacing a picture under its old name, raise the number in `CACHE` at the top of `sw.js`: phones keep pictures by name.
 

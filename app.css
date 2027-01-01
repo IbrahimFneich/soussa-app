@@ -1,6 +1,6 @@
 /* Soussa Fresh Market app prototype. Light only, by choice.
-   Layout idea: one phone-size app; six looks restyle the same screens through
-   the tokens on .app, plus a home screen of their own. */
+   Layout idea: one phone-size app; seven looks restyle the same screens through
+   the tokens on .app, plus a home screen of their own. Wide screens: desk.css. */
 :root {
   color-scheme: light;
   --wall: #f1f0eb;
@@ -13,28 +13,25 @@
 html, body { height: 100%; margin: 0; }
 body { background: var(--wall); color: var(--wall-ink); font-family: var(--ui); }
 
-/* ---------- the wall around the phone (wide screens) ---------- */
-.stage { height: 100%; display: flex; align-items: center; justify-content: center; gap: clamp(24px, 5vw, 72px); padding: 20px; }
-.side { width: 290px; flex: none; }
-.side-eye { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #0b7a3e; }
-.side h1 { margin: 0; font-size: 26px; line-height: 1.15; text-wrap: balance; }
-.side-sub { margin: 8px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--wall-soft); }
-.side h2 { margin: 24px 0 8px; font-size: 13px; font-weight: 700; color: var(--wall-soft); }
-.side button { font: inherit; color: inherit; cursor: pointer; }
-.side-looks { display: grid; gap: 6px; }
-.side-looks button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px 4px 6px; border: 1px solid transparent; border-radius: 999px; background: none; font-size: 15px; font-weight: 600; text-align: start; }
-.side-looks b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 1px solid var(--wall-rule); font-size: 14px; }
-.side-looks button[aria-pressed="true"] { background: #fff; border-color: var(--wall-rule); }
-.side-looks button[aria-pressed="true"] b { background: var(--wall-ink); border-color: var(--wall-ink); color: #fff; }
-.side-seg { display: inline-flex; padding: 4px; border: 1px solid var(--wall-rule); border-radius: 999px; background: #fff; }
-.side-seg button { min-width: 96px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; font-size: 15px; font-weight: 600; }
-.side-seg button[aria-pressed="true"] { background: var(--wall-ink); color: #fff; }
-.side-restart { display: block; margin-top: 26px; padding: 0; border: 0; background: none; font-size: 14px; color: var(--wall-soft); text-decoration: underline; text-underline-offset: 3px; }
-.side button:focus-visible { outline: 3px solid #2f6fed; outline-offset: 2px; }
-.phone { flex: none; width: 406px; height: min(860px, 100%); padding: 8px; border-radius: 48px; background: #16181a; box-shadow: 0 30px 60px -34px rgba(20, 24, 20, .6); }
+/* ---------- the wall around the phone, and the prototype's strip above it (wide screens) ---------- */
+.stage { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; align-items: center; }
+.pbar { justify-self: stretch; display: flex; align-items: center; gap: 12px; height: 34px; padding-inline: 16px; overflow: hidden; background: #1b1d1a; color: #c9ccc5; font: 600 12.5px/1 var(--ui); white-space: nowrap; }
+.pbar b, .pbar-name { color: #fff; }
+.pbar button { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.pbar-looks { display: flex; gap: 2px; }
+.pbar-looks button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 11.5px; font-weight: 700; }
+.pbar-looks button:hover, .pbar-seg button:hover { color: #fff; }
+.pbar-end { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
+.pbar-seg { display: inline-flex; padding: 2px; border-radius: 999px; background: #34372f; }
+.pbar-seg button { padding: 5px 11px; border-radius: 999px; }
+.pbar button[aria-pressed="true"] { background: #fff; color: #1b1d1a; }
+.pbar-restart { text-decoration: underline; text-underline-offset: 3px; }
+.pbar button:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+.phone { width: 406px; height: min(860px, calc(100% - 40px)); padding: 8px; border-radius: 48px; background: #16181a; box-shadow: 0 30px 60px -34px rgba(20, 24, 20, .6); }
+@media (max-width: 999px) { .pbar-view { display: none; } }   /* too narrow for the desktop layout */
 @media (max-width: 760px) {
-  .stage { display: block; padding: 0; }
-  .side { display: none; }
+  .stage { display: block; }
+  .pbar { display: none; }
   .phone { width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .phone .app { border-radius: 0; }
 }

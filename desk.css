@@ -1,0 +1,151 @@
+/* Soussa Fresh Market app: the desktop layout ("shop window").
+   On while <html> has the class "desk": the window is at least 1000 px wide and the strip above says Desktop.
+   The page loads this file only from that width, and nothing here changes the phone layout in app.css.
+   Layout idea: a top bar with search and the basket, the sections in one row, the offer, then rows of products.
+   The seven looks keep their tokens and their own product card; --dcols says how many cards fit in a row. */
+
+/* ---------- the frame goes: the shop fills the window under the strip ---------- */
+html.desk .phone { width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html.desk .app { --top: 76px; --gut: max(28px, calc(50% - 652px)); --dcols: 6; --hcols: 6; border-radius: 0; }
+html.desk .app[data-look="c"] { --dcols: 3; --hcols: 3; }
+html.desk .app[data-look="e"] { --dcols: 2; --hcols: 2; --top: 84px; }
+@media (max-width: 1199px) {
+  html.desk .app { --dcols: 5; }
+  html.desk .app[data-look="c"] { --dcols: 2; }
+  html.desk .dtop-slot { display: none; }   /* the search box needs the room */
+}
+html.desk .app .view { top: var(--top); padding: 0 var(--gut) 72px; --pad: 0px; scrollbar-width: thin; scrollbar-color: var(--field) transparent; }
+html.desk .app:not(.has-top) .view { top: 0; }
+html.desk .app .tab { display: none; }
+html.desk .app .toast { bottom: 28px; }
+/* narrower pages: one column of text or a form reads badly at full width */
+html.desk .app:is([data-route="cart"], [data-route="past"], [data-route="sent"]) .view { --gut: max(28px, calc(50% - 380px)); }
+html.desk .app:is([data-route="me"], [data-route="orders"]) .view { --gut: max(28px, calc(50% - 540px)); }
+html.desk .app[data-route="order"] .view { --gut: max(28px, calc(50% - 580px)); }
+
+/* ---------- top bar ---------- */
+.dtop { position: absolute; inset: 0 0 auto; z-index: 4; height: var(--top); background: var(--bg); border-bottom: 1px solid var(--line); }
+.dtop-in { display: flex; align-items: center; gap: 16px; height: 100%; padding-inline: var(--gut) calc(var(--gut) + var(--sbw, 0px)); }
+.dtop-logo { flex: none; border-radius: 14px; }
+.dtop-logo img { width: 48px; height: 48px; border-radius: min(var(--r-sm), 14px); box-shadow: 0 0 0 1px var(--line); }
+.dtop-slot { flex: none; display: grid; line-height: 1.2; }
+.dtop-slot small { font-size: 12.5px; font-weight: 600; color: var(--mute); }
+.dtop-slot b { font-size: 15px; font-weight: var(--w-b); }
+.dfind { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 150px; max-width: 520px; height: 48px; margin-inline: auto; padding-inline: 16px; border-radius: var(--r-btn); background: var(--soft); color: var(--mute); cursor: text; }
+.dfind:focus-within { box-shadow: 0 0 0 2px var(--primary); }
+.dfind input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; }
+.dfind input:focus-visible { outline: none; }
+.dfind input::placeholder { color: var(--mute); opacity: 1; }
+.dnav { flex: none; display: flex; gap: 2px; }
+.dnav button { height: 40px; padding-inline: 12px; border-radius: var(--r-btn); font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+.dnav button:hover { background: var(--soft); }
+.dnav button.on { background: var(--soft); color: var(--primary); }
+.dtop .lang { flex: none; }
+.dbag { flex: none; display: flex; align-items: center; gap: 10px; height: 48px; padding-inline: 8px 18px; border-radius: var(--r-btn); background: var(--primary); color: var(--on-primary); font-weight: 800; white-space: nowrap; }
+.dbag-n { display: grid; place-items: center; min-width: 32px; height: 32px; padding-inline: 6px; border-radius: var(--r-btn); background: var(--on-primary); color: var(--primary); font-family: var(--ui); font-size: 14px; }
+.dbag.hit .dbag-n { animation: bump .45s ease; }
+
+/* ---------- headings and product rows on every screen ---------- */
+html.desk .app .view .bar { min-height: 84px; padding-top: 26px; }
+html.desk .app .view .bar h1 { font-size: calc(var(--fs-title) + 6px); }
+html.desk .app .view .bar .ib[data-go="search"] { display: none; }   /* the box is in the top bar */
+html.desk .app .view .hd { padding-top: 38px; padding-bottom: 14px; }
+html.desk .app .view .hd h2 { font-size: calc(var(--fs-h) + 4px); }
+html.desk .app .view .plist { grid-template-columns: repeat(var(--dcols), minmax(0, 1fr)); gap: 28px 18px; margin-inline: 0; padding-inline: 0; }
+html.desk .app .view .plist.dgrid { grid-template-columns: repeat(var(--hcols), minmax(0, 1fr)); }
+html.desk .app:is([data-look="c"], [data-look="e"]) .view .plist { gap: 0 44px; }   /* these two looks list products in rows */
+html.desk .app .pc:hover .pc-well img { transform: scale(1.05); }
+html.desk .app .view > :is(.deal, .lead, .hint, .fine) { max-width: 760px; }
+html.desk .app .view > .deal { padding: 26px 28px; }
+html.desk .app .empty .btn, html.desk .app .wel-btns { max-width: 360px; }
+html.desk .app .sent > .btn, html.desk .app .sent .bubble { max-width: 520px; }
+
+/* ---------- home ---------- */
+.dhome { padding-top: 26px; }
+.dstrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 18px 12px; }
+.dst { display: grid; justify-items: center; align-content: start; gap: 8px; font-size: var(--fs-sm); font-weight: 700; line-height: 1.2; text-align: center; }
+.dst-w { display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: 17%; border-radius: 50%; background: var(--tint); transition: transform .2s ease; }
+.dst:hover .dst-w { transform: translateY(-3px); }
+.app .dst:active { transform: none; }
+.dhero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; margin-top: 30px; }
+html.desk .app .doffer { overflow: hidden; display: grid; align-content: center; justify-items: start; min-height: 284px; margin: 0; padding: 30px 32px; border-radius: calc(var(--r) + 6px); }
+html.desk .app .doffer > :not(img) { position: relative; z-index: 1; }
+html.desk .app .doffer h2 { margin-top: 12px; font-size: calc(var(--fs-h) + 5px); }
+html.desk .app .doffer .deal-big { font-size: 60px; line-height: 1.05; }
+html.desk .app .doffer .deal-big i { font-size: 22px; }
+html.desk .app .doffer .deal-sub { max-width: none; font-size: var(--fs); font-weight: 600; opacity: .82; }
+html.desk .app .doffer .btn { width: auto; min-height: 48px; margin-top: 18px; padding-inline: 26px; background: var(--ink); color: var(--bg); }
+.doffer-img { position: absolute; inset-inline-end: 6px; bottom: -44px; width: 330px; pointer-events: none; }
+html.desk .app .view .plist.dmini { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; gap: 18px; }
+/* the two small offers beside the big one lie on their side; looks C and E already draw their cards that way */
+html.desk .app:not([data-look="c"], [data-look="e"]) .dmini .pc { grid-template-columns: 112px minmax(0, 1fr) auto; grid-template-rows: 1fr auto auto auto 1fr; grid-template-areas: "well . ctl" "well name ctl" "well unit ctl" "well price ctl" "well . ctl"; column-gap: 16px; padding: 14px 18px 14px 14px; border-radius: calc(var(--r) + 4px); background: var(--soft); }
+html.desk .app[dir="rtl"]:not([data-look="c"], [data-look="e"]) .dmini .pc { padding: 14px 14px 14px 18px; }
+html.desk .app:not([data-look="c"], [data-look="e"]) .dmini .pc-well { align-self: center; padding: 12%; border-radius: var(--r-sm); }
+html.desk .app:not([data-look="c"], [data-look="e"]) .dmini .pc-name { margin-top: 0; }
+html.desk .app:not([data-look="c"], [data-look="e"]) .dmini .pc .pc-ctl { grid-area: ctl; justify-self: end; align-self: center; margin: 0; }
+
+/* ---------- sections, account, orders ---------- */
+html.desk .app .view .cats.page { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin: 4px 0 0; padding: 0; }
+html.desk .app .view .cats.page .cat { min-height: 150px; }
+html.desk .app .me { columns: 2; column-gap: 64px; }
+html.desk .app .me section { break-inside: avoid; }
+html.desk .app .ords { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }
+
+/* ---------- order: the form on one side, the order and the send button on the other ---------- */
+.dorder { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 56px; align-items: start; }
+.dorder-side { position: sticky; top: 96px; padding: 22px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.dorder-side h2 { font-family: var(--display); font-size: var(--fs-h); font-weight: var(--w-h); line-height: 1.2; }
+.dlines { display: grid; gap: 8px; max-height: 236px; margin-top: 12px; overflow-y: auto; scrollbar-width: thin; }
+.dlines li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; font-size: var(--fs-sm); }
+.dlines li > span:first-child { font-weight: 700; color: var(--mute); }
+.dlines b { font-family: var(--num); font-weight: var(--w-b); white-space: nowrap; }
+.dlines i { font-size: .8em; color: var(--mute); }
+html.desk .app .dorder-side :is(.tot, .fine) { margin-inline: 0; }
+html.desk .app .dorder-side .tot.sum { justify-content: stretch; }
+html.desk .app .dorder-side .foot { position: static; margin-top: 14px; padding: 0; border: 0; background: none; }
+
+/* ---------- a product opens as a dialog, the basket as a drawer ---------- */
+html.desk .app .sheet { top: 50%; bottom: auto; left: 50%; right: auto; width: min(900px, calc(100% - 64px)); max-height: min(90%, 780px); border-radius: var(--r-sheet); opacity: 0; transform: translate(-50%, -47%) scale(.97);
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, visibility 0s linear .26s; }
+html.desk .app.sheet-open .sheet { opacity: 1; transform: translate(-50%, -50%); transition: transform .26s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, visibility 0s; }
+html.desk .app .sheet.k-help { width: min(480px, calc(100% - 64px)); }
+html.desk .app .sheet.k-product { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+html.desk .app .sheet.k-product .sh-grab { display: none; }
+html.desk .app .sheet.k-product .sh-hero { grid-area: 1 / 1 / 3 / 2; height: auto; min-height: 440px; margin: 0; border-radius: 0; }
+html.desk .app .sheet.k-product .sh-hero :is(img, .nopic) { width: min(320px, 78%); height: auto; }
+html.desk .app .sheet.k-product .sh-body { grid-area: 1 / 2; min-height: 0; overflow-y: auto; padding: 30px 30px 10px; scrollbar-width: thin; }
+html.desk .app .sheet.k-product .sh-body h2 { padding-inline-end: 52px; }
+html.desk .app .sheet.k-product .foot { grid-area: 2 / 2; position: static; margin: 0; padding: 14px 30px 22px; }
+html.desk .app .sheet.k-cart { top: 0; bottom: 0; left: auto; right: 0; width: min(440px, 100%); max-height: none; border-radius: 0; opacity: 1; transform: translateX(104%); }
+html.desk .app[dir="rtl"] .sheet.k-cart { left: 0; right: auto; transform: translateX(-104%); }
+html.desk .app.sheet-open .sheet.k-cart { transform: none; box-shadow: 0 0 60px -18px rgba(0, 0, 0, .4); }
+html.desk .app .sheet.k-cart .bar { padding-inline-end: 72px; }
+html.desk .app .sheet.k-cart .sh-x { z-index: 4; }
+html.desk .app .sheet.k-cart .pad { padding-bottom: 24px; }
+
+/* ---------- what each look adds ---------- */
+html.desk .app[data-look="b"] .dst-w { border: 2px solid var(--ink); border-radius: 12px; background: #fff; }
+html.desk .app[data-look="b"] .dfind { background: #fff; box-shadow: inset 0 0 0 2px var(--ink); }
+html.desk .app[data-look="b"] .dmini .pc :is(.add, .stp) { width: auto; }
+html.desk .app[data-look="b"] .dmini .pc .add { padding-inline: 12px 16px; }
+html.desk .app[data-look="c"] .dst-w { border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+html.desk .app[data-look="c"] .dfind { border: 1px solid var(--ink); background: #fff; }
+html.desk .app[data-look="c"] .view .cats.page { border: 0; overflow: visible; }
+html.desk .app[data-look="c"] .view .cats.page .cat { border: 1px solid var(--line); border-radius: 6px; }
+html.desk .app[data-look="d"] .dst-w { border-radius: 999px 999px 24px 24px; background: #fff; }
+html.desk .app[data-look="d"] .doffer .btn { background: var(--on-offer); color: var(--primary); }
+html.desk .app[data-look="e"] .dst-w { border-radius: 16px; }
+html.desk .app[data-look="e"] .dfind { height: 56px; border: 2px solid var(--ink); background: #fff; }
+html.desk .app[data-look="e"] .dfind input { font-size: 17px; }
+html.desk .app[data-look="e"] .dnav button { height: 48px; font-size: 16.5px; }
+html.desk .app[data-look="f"] .dst-w { border-radius: 22px; }
+html.desk .app[data-look="g"] .dst-w { background: #fff; }
+html.desk .app[data-look="g"] .dtop { transition: background-color .6s ease; }
+/* look G keeps its home for the tray on the phone; here the home scrolls like every other screen */
+html.desk .app[data-look="g"][data-route="home"] .view { overflow-y: auto; padding-bottom: 72px; }
+html.desk .app[data-look="g"][data-route="home"] .toast { width: max-content; height: auto; padding: 10px 18px; overflow: visible; clip-path: none; }
+html.desk .app[data-look="g"] .sheet.k-product .sh-hero { align-self: center; min-height: 380px; margin: 28px; border-radius: 46% 54% 50% 50% / 56% 44% 56% 44%; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.desk .app .sheet, html.desk .app.sheet-open .sheet, .dst-w, .dbag.hit .dbag-n, html.desk .app[data-look="g"] .dtop { transition: none; animation: none; }
+}

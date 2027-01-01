@@ -92,6 +92,7 @@
       msgPhone: 'Phone', msgMiss: 'If something is not available', msgOrderNote: 'Order note',
       orderNo: 'Order', orders: 'My orders', ordersNone: 'Orders you send appear here.', sentWa: 'Sent on WhatsApp',
       sendAgain: 'Send it again on WhatsApp', someGone: 'Added. Some products are no longer sold and were left out.',
+      yourOrder: 'Your order', resultsFor: (q) => 'Results for “' + q + '”',
       outStock: 'Out of stock', goneNow: 'Some products are no longer available and left your basket.',
       adminLink: 'Market admin panel', adminSub: 'Demo: add products and change prices',
       saved: 'Saved', savedNone: 'Tap the heart on a product to keep it here.', unsave: 'Remove from saved',
@@ -155,6 +156,7 @@
       msgPhone: 'الهاتف', msgMiss: 'إذا لم يتوفّر أحد الأغراض', msgOrderNote: 'ملاحظة على الطلب',
       orderNo: 'طلب', orders: 'طلباتي', ordersNone: 'الطلبات التي ترسلونها تظهر هنا.', sentWa: 'أُرسل عبر واتساب',
       sendAgain: 'إرساله من جديد عبر واتساب', someGone: 'أُضيفت الأغراض. بعضها لم يعد يُباع فلم يُضَف.',
+      yourOrder: 'طلبكم', resultsFor: (q) => 'نتائج البحث عن «' + q + '»',
       outStock: 'غير متوفر الآن', goneNow: 'بعض المنتجات لم تعد متوفرة وأُزيلت من السلة.',
       adminLink: 'لوحة إدارة المتجر', adminSub: 'نسخة تجريبية: إضافة منتجات وتغيير الأسعار',
       saved: 'المحفوظات', savedNone: 'اضغطوا على القلب في صفحة المنتج ليبقى هنا.', unsave: 'إزالة من المحفوظات',
@@ -191,7 +193,7 @@
 
   /* ---------- state ---------- */
   function blank() {
-    return { lang: null, look: 'a', cart: {}, orders: [], fav: {}, recent: [], seq: 0, note: '',
+    return { lang: null, look: 'a', view: '', cart: {}, orders: [], fav: {}, recent: [], seq: 0, note: '',
       profile: { name: '', phone: '', area: '', zone: '', mode: 'delivery', when: 'asap', miss: 'call', pay: 'lbp' } };
   }
   let S = blank();
@@ -210,6 +212,10 @@
   let drag = null;    // look G: a turn of the tray in progress
   let justDragged = false;
   const scrolls = {};
+  /* Wide screens. From 1000 px the shop is laid out for a desktop: a top bar in place of the tab bar, a home
+     of its own, the basket as a drawer. The strip above the shop can switch back to the phone in its frame. */
+  const wideMq = matchMedia('(min-width: 1000px)');
+  let wide = false;
 
   function cleanCart(cart) {
     const out = {};
@@ -240,6 +246,7 @@
     if (S.profile.pay !== 'usd') { S.profile.pay = 'lbp'; }
     if (!LOOKS.some((l) => l.id === S.look)) { S.look = 'a'; }
     if (S.lang !== 'ar' && S.lang !== 'en') { S.lang = null; }
+    if (S.view !== 'phone') { S.view = ''; }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage may be off */ } }
 
@@ -510,6 +517,20 @@
   /* ---------- look G: the tray ----------
      The sections sit on a brass tray that turns like the one in the middle of a family table.
      dialK counts turns without wrapping, so going on from the last section keeps turning forward. */
+  /* The home of the desktop layout, the same in every look: the sections in one row, the offer, then rows of products. */
+  function homeWide() {
+    const tom = star('tomatoes', 'veg');
+    const minis = offerIds().filter((id) => id !== tom.id && !P[id].nopic).slice(0, 2);
+    return '<div class="dhome"><nav class="dstrip" aria-label="' + t('sections') + '">' + D.cats.map((c) =>
+      '<button type="button" class="dst" data-go="cat/' + c.id + '" style="--tint:' + c.tint + '"><span class="dst-w">' + pic(c.img) + '</span><em>' + c[lang()] + '</em></button>').join('') + '</nav>' +
+      '<div class="dhero"><section class="deal doffer"><span class="deal-tag">Soussa Offer</span><h2>' + nm(tom) + '</h2><p class="deal-big">' + lbp(tom.usd) + ' <i>' + cur() + '</i></p>' +
+      '<p class="deal-sub">' + unitLabel(tom) + ' · ' + t('until') + '</p><button type="button" class="btn" data-tab="offers">' + t('shopOffers') + '</button>' + pic(tom.id, 'doffer-img') + '</section>' +
+      plist(minis, 'dmini') + '</div>' +
+      rail(t('fresh'), 'veg', ['tomatoes', 'cucumber', 'parsley', 'strawberries', 'pita', 'milk'], 'dgrid') +
+      rail(t('butcher'), 'meat', ['minced-beef', 'chicken-breast', 'kafta', 'mixed-grill', 'steak', 'lamb-chops'], 'dgrid') +
+      (CAT.fruit ? rail(CAT.fruit[lang()], 'fruit', ['orange', 'banana', 'apples', 'watermelon', 'grapes', 'mango'], 'dgrid') : '') + '</div>';
+  }
+  const home = () => (wide ? homeWide() : '<div class="home">' + HOME[S.look]() + '</div>');
   const dialIdx = () => ((dialK % D.cats.length) + D.cats.length) % D.cats.length;
   const dialSign = () => (lang() === 'ar' ? -1 : 1);
   const dialRot = (k) => -k * (360 / D.cats.length) * dialSign();
@@ -545,10 +566,11 @@
   }
   /* The picture of what was just added flies into the basket. */
   function fly(from) {
-    if (S.look !== 'g' || tabEl.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+    const target = () => (wide ? topEl.querySelector('.dbag') : tabEl.querySelector('.is-cart'));
+    if (S.look !== 'g' || (wide ? topEl.hidden : tabEl.hidden) || matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
     const holder = from.closest('.pc, .g-fl, .deal, .sheet');
     const src = holder && holder.querySelector('img');
-    const cart = tabEl.querySelector('.is-cart');
+    const cart = target();
     if (!src || !cart) { return; }
     const box = app.getBoundingClientRect();
     const a = src.getBoundingClientRect();
@@ -567,7 +589,7 @@
       { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.12) rotate(22deg)', opacity: 0.55 }
     ], { duration: 700, easing: 'cubic-bezier(.3, .6, .4, 1)' }).onfinish = () => {
       ghost.remove();
-      const now = tabEl.querySelector('.is-cart');
+      const now = target();
       if (now) { now.classList.remove('hit'); void now.offsetWidth; now.classList.add('hit'); }
     };
   }
@@ -616,7 +638,8 @@
       const hay = norm(p.en + ' ' + p.ar + ' ' + CAT[p.cat].en + ' ' + CAT[p.cat].ar);
       return words.every((word) => hay.includes(word));
     });
-    return hits.length ? plist(hits.map((p) => p.id)) : '<p class="none">' + t('searchNone') + '</p>';
+    return (wide ? '<div class="hd"><h2>' + t('resultsFor')(esc(query.trim())) + '</h2></div>' : '') +
+      (hits.length ? plist(hits.map((p) => p.id)) : '<p class="none">' + t('searchNone') + '</p>');
   }
   /* A search is worth remembering once it led to a product. */
   function remember() {
@@ -626,18 +649,20 @@
     save();
   }
   function vSearch() {
+    if (wide) { return '<div id="results">' + results() + '</div>'; }   // the box is in the top bar
     return '<header class="bar find">' + (stack.length ? '<button type="button" class="ib" data-back aria-label="' + t('back') + '">' + I.back + '</button>' : '') +
       '<label class="find-box">' + I.search + '<input id="q" type="search" data-field="q" value="' + esc(query) + '" placeholder="' + esc(t('search')) + '" aria-label="' + t('searchTitle') + '" autocomplete="off" enterkeyhint="search"></label></header>' +
       '<div id="results">' + results() + '</div>';
   }
-  function vCart() {
+  function vCart(drawer) {
     const ids = cartIds();
+    const title = drawer ? '<header class="bar"><h1 id="sh-title">' + t('basketTitle') + '</h1></header>' : bar(t('basketTitle'));
     if (!ids.length) {
-      return bar(t('basketTitle')) + '<div class="empty"><span class="empty-ic">' + I.basket + '</span><h2>' + t('emptyBasket') + '</h2><p>' + t('emptySub') + '</p>' +
+      return title + '<div class="empty"><span class="empty-ic">' + I.basket + '</span><h2>' + t('emptyBasket') + '</h2><p>' + t('emptySub') + '</p>' +
         '<button type="button" class="btn" data-tab="home">' + t('startShopping') + '</button>' +
         (S.orders.length ? '<button type="button" class="btn ghost" data-usual>' + I.repeat + '<span>' + t('usual') + '</span></button>' : '') + '</div>';
     }
-    return bar(t('basketTitle')) + '<ul class="lines">' + ids.map((id) => {
+    return title + '<ul class="lines">' + ids.map((id) => {
       const p = P[id];
       const line = S.cart[id];
       const extra = [optsText(p, line.opts), line.note ? esc(line.note) : ''].filter(Boolean).join(' · ');
@@ -708,7 +733,7 @@
     const pr = S.profile;
     const pick = (attr, key, on, label) => '<button type="button" class="chip" ' + attr + '="' + key + '" aria-pressed="' + on + '">' + (label || t(key)) + '</button>';
     const closed = closedUntil();
-    return bar(t('orderTitle'), { back: true }) + '<div class="form">' +
+    const form = '<div class="form">' +
       '<h2>' + t('receive') + '</h2><div class="seg2">' + pick('data-mode', 'delivery', pr.mode === 'delivery') + pick('data-mode', 'pickup', pr.mode === 'pickup') + '</div>' +
       (shortBy() > 0 ? minHint() : '') +
       '<h2>' + t('when') + '</h2><div class="chips wrap">' + slots().map((key) => pick('data-when', key, whenKey() === key)).join('') + '</div>' +
@@ -717,9 +742,14 @@
       '<h2>' + t('miss') + '</h2><div class="chips wrap">' + ['call', 'swap', 'skip'].map((key) => pick('data-miss', key, pr.miss === key, t('m_' + key))).join('') + '</div>' +
       field('f-note', 'onote', t('orderNote'), '<textarea id="f-note" rows="2" data-field="onote" placeholder="' + esc(t('orderNotePh')) + '">' + esc(S.note) + '</textarea>') +
       '<h2>' + t('pay') + '</h2><p class="payrow">' + I.cash + '<span><b>' + t(pr.mode === 'delivery' ? 'codShort' : 'codPickShort') + '</b></span></p>' +
-      '<div class="seg2">' + pick('data-pay', 'lbp', pr.pay === 'lbp', t('p_lbp')) + pick('data-pay', 'usd', pr.pay === 'usd', t('p_usd')) + '</div></div>' +
-      sumBlock() + '<p class="fine">' + t('estNote') + '</p>' +
+      '<div class="seg2">' + pick('data-pay', 'lbp', pr.pay === 'lbp', t('p_lbp')) + pick('data-pay', 'usd', pr.pay === 'usd', t('p_usd')) + '</div></div>';
+    const tail = sumBlock() + '<p class="fine">' + t('estNote') + '</p>' +
       '<div class="foot"><a class="btn wa" id="waLink" data-send target="_blank" rel="noopener" href="' + WA() + encodeURIComponent(message(orderNo(S.seq + 1))) + '">' + I.chat + '<span>' + t('sendWa') + '</span></a></div>';
+    if (!wide) { return bar(t('orderTitle'), { back: true }) + form + tail; }
+    // wide screens: the form on one side; what is being ordered, the sums and the send button on the other
+    return bar(t('orderTitle'), { back: true }) + '<div class="dorder">' + form + '<aside class="dorder-side"><h2>' + t('yourOrder') + '</h2><ul class="dlines">' +
+      cartIds().map((id) => '<li><span>' + qtyShort(P[id], S.cart[id].q) + '</span><span>' + nm(P[id]) + '</span><b>' + lbp(P[id].usd * S.cart[id].q) + ' <i>' + cur() + '</i></b></li>').join('') +
+      '</ul>' + tail + '</aside></div>';
   }
   function vSent() {
     const order = S.orders[0];
@@ -763,7 +793,7 @@
     ids.forEach((id) => { S.cart[id] = JSON.parse(JSON.stringify(order.lines[id])); });
     S.cart = cleanCart(S.cart);
     save();
-    toTab('cart');
+    if (wide && route !== 'cart') { render(true); openSheet({ kind: 'cart' }); } else { toTab('cart'); }   // the desktop layout shows the basket in its drawer
     toast(t(ids.length < Object.keys(order.lines).length ? 'someGone' : 'added'));
   }
 
@@ -799,6 +829,7 @@
 
   /* ---------- product sheet ---------- */
   function sheetHtml() {
+    if (sheet.kind === 'cart') { return '<button type="button" class="ib sh-x" data-close aria-label="' + t('close') + '">' + I.x + '</button>' + vCart(true); }
     if (sheet.kind === 'help') {
       return '<div class="sh-grab" aria-hidden="true"></div><button type="button" class="ib sh-x" data-close aria-label="' + t('close') + '">' + I.x + '</button>' +
         '<div class="sh-body"><h2 id="sh-title">' + t('help') + '</h2>' + helpRows() + '</div>';
@@ -825,11 +856,12 @@
 
   /* ---------- drawing ---------- */
   const app = document.getElementById('app');
-  app.innerHTML = '<main class="view" id="view" tabindex="-1"></main><nav class="tab" id="tab"></nav>' +
+  app.innerHTML = '<header class="dtop" id="dtop" hidden></header><main class="view" id="view" tabindex="-1"></main><nav class="tab" id="tab"></nav>' +
     '<div class="scrim" id="scrim" data-close></div><section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title" tabindex="-1"></section>' +
     '<p class="toast" id="toast" role="status" aria-live="polite"></p>';
   const view = document.getElementById('view');
   const tabEl = document.getElementById('tab');
+  const topEl = document.getElementById('dtop');
   const sheetEl = document.getElementById('sheet');
   const scrim = document.getElementById('scrim');
   const toastEl = document.getElementById('toast');
@@ -857,9 +889,47 @@
       '<span class="ic">' + I[TAB_ICON[id]] + (id === 'cart' ? '<i class="badge" id="badge"' + (count ? '' : ' hidden') + '>' + count + '</i>' : '') + '</span>' +
       '<em>' + t(id === 'search' ? 'searchTitle' : id) + '</em></button>').join('');
   }
+  /* The top bar of the desktop layout. It is built once for a language and then only touched up,
+     so the search box in it keeps its cursor while the screen below is drawn again. */
+  let topLang = '';
+  function drawBag() {
+    const count = document.getElementById('dbagN');
+    if (!count) { return; }
+    count.textContent = String(cartIds().length);
+    document.getElementById('dbagT').textContent = cartIds().length ? fmt(cartLbp()) + ' ' + cur() : t('basketTitle');
+  }
+  function drawTop() {
+    topEl.hidden = !wide || route === 'welcome';
+    app.classList.toggle('has-top', !topEl.hidden);
+    if (!wide) { return; }
+    if (topLang !== lang()) {
+      topLang = lang();
+      topEl.innerHTML = '<div class="dtop-in"><button type="button" class="dtop-logo" data-tab="home" aria-label="' + t('home') + '">' + logo('') + '</button>' +
+        '<div class="dtop-slot"><small>' + t('deliver') + '</small><b id="dslot"></b></div>' +
+        '<label class="dfind">' + I.search + '<input id="dq" type="search" data-field="q" placeholder="' + esc(t('search')) + '" aria-label="' + t('searchTitle') + '" autocomplete="off" enterkeyhint="search"></label>' +
+        '<nav class="dnav" aria-label="' + t('nav') + '">' + ['offers', 'orders', 'saved', 'me'].map((id) => '<button type="button" data-tab="' + id + '">' + t(id) + '</button>').join('') + '</nav>' +
+        langBtn('dlang') + '<button type="button" class="dbag" data-bag aria-label="' + t('basketTitle') + '"><span class="dbag-n" id="dbagN"></span><span id="dbagT"></span></button></div>';
+    }
+    document.getElementById('dslot').textContent = t(nextSlot());
+    const base = route.split('/')[0];
+    const on = base === 'past' ? 'orders' : base;
+    topEl.querySelectorAll('.dnav button').forEach((btn) => {
+      const hit = btn.getAttribute('data-tab') === on;
+      btn.classList.toggle('on', hit);
+      if (hit) { btn.setAttribute('aria-current', 'page'); } else { btn.removeAttribute('aria-current'); }
+    });
+    // the box shows what the results below are for, and is empty on every other screen
+    const box = document.getElementById('dq');
+    if (document.activeElement !== box) {
+      if (route !== 'search') { query = ''; }
+      if (box.value !== query) { box.value = query; }
+    }
+    app.style.setProperty('--sbw', (view.offsetWidth - view.clientWidth) + 'px');   // the bar lines up with the page beside its scroll bar
+    drawBag();
+  }
   function body() {
     if (route === 'welcome') { return vWelcome(); }
-    if (route === 'home') { return '<div class="home">' + HOME[S.look]() + '</div>'; }
+    if (route === 'home') { return home(); }
     if (route === 'sections') { return vSections(); }
     if (route.indexOf('cat/') === 0 && CAT[route.slice(4)]) { return vCat(route.slice(4)); }
     if (route === 'offers') { return vOffers(); }
@@ -872,9 +942,11 @@
     if (route === 'saved') { return vSaved(); }
     if (route.indexOf('past/') === 0 && S.orders[Number(route.slice(5))]) { return vPast(Number(route.slice(5))); }
     route = 'home';
-    return '<div class="home">' + HOME[S.look]() + '</div>';
+    return home();
   }
   function render(keepScroll) {
+    wide = wideMq.matches && S.view !== 'phone';
+    document.documentElement.classList.toggle('desk', wide);
     const top = keepScroll === true ? view.scrollTop : (scrolls[route] || 0);
     app.setAttribute('data-look', S.look);
     app.setAttribute('dir', lang() === 'ar' ? 'rtl' : 'ltr');
@@ -883,18 +955,21 @@
     app.scrollTop = 0;
     view.innerHTML = body();
     // look G: the page takes the colour of the section it shows, like a change of tablecloth
-    app.style.setProperty('--cloth', route === 'home' ? D.cats[dialIdx()].tint : route.indexOf('cat/') === 0 && CAT[route.slice(4)] ? CAT[route.slice(4)].tint : '#fff3cf');
+    app.style.setProperty('--cloth', route === 'home' && !wide ? D.cats[dialIdx()].tint : route.indexOf('cat/') === 0 && CAT[route.slice(4)] ? CAT[route.slice(4)].tint : '#fff3cf');
     drawTab();
     view.scrollTop = top;
+    drawTop();
     if (keepScroll !== true) {
       view.classList.remove('in-fwd', 'in-back', 'in-fade');
       void view.offsetWidth;
       view.classList.add('in-' + anim);
       if (route === 'search') {
         // The search bar on the home screen looks like a field, so arrive with the cursor in the real one.
-        const box = document.getElementById('q');
-        box.focus({ preventScroll: true });
-        box.setSelectionRange(box.value.length, box.value.length);
+        const box = document.getElementById(wide ? 'dq' : 'q');
+        if (document.activeElement !== box) {
+          box.focus({ preventScroll: true });
+          box.setSelectionRange(box.value.length, box.value.length);
+        }
       }
     }
     syncSide();
@@ -935,6 +1010,7 @@
   });
   function go(next) {
     moves += 1;
+    if (sheet) { sheet = null; app.classList.remove('sheet-open'); }   // the basket drawer has a button that leaves the screen
     scrolls[route] = view.scrollTop;
     stack.push(route);
     route = next;
@@ -956,6 +1032,7 @@
   }
   function toTab(id) {
     moves += 1;
+    if (sheet) { sheet = null; app.classList.remove('sheet-open'); }
     stack = [];
     scrolls[id] = 0;
     route = id;
@@ -973,6 +1050,11 @@
     toast.timer = setTimeout(() => toastEl.classList.remove('on'), 1700);
   }
   function bump() {
+    if (wide) {
+      drawBag();
+      const bag = topEl.querySelector('.dbag');
+      if (bag) { bag.classList.remove('hit'); void bag.offsetWidth; bag.classList.add('hit'); }
+    }
     const badge = document.getElementById('badge');
     if (!badge) { return; }
     const count = cartIds().length;
@@ -984,6 +1066,7 @@
   }
   /* After a basket change: redraw only that product's controls. */
   function sync(id, focusAttr) {
+    const drawer = sheet && sheet.kind === 'cart';
     if (route === 'cart' || route === 'order') { render(true); } else {
       view.querySelectorAll('[data-ctl="' + id + '"]').forEach((slot) => {
         slot.innerHTML = ctl(P[id]);
@@ -991,9 +1074,10 @@
         if (card) { card.classList.toggle('has', qty(id) > 0); }
       });
     }
+    if (drawer) { redrawSheet(); }
     bump();
     if (focusAttr) {
-      const again = view.querySelector('[data-ctl="' + id + '"] [' + focusAttr + '], [data-ctl="' + id + '"] [data-add]');
+      const again = (drawer ? sheetEl : view).querySelector('[data-ctl="' + id + '"] [' + focusAttr + '], [data-ctl="' + id + '"] [data-add]');
       if (again) { again.focus({ preventScroll: true }); }
     }
   }
@@ -1006,7 +1090,9 @@
   }
 
   function openSheet(next) {
+    if (sheet && sheet.kind === 'cart' && next.kind === 'product') { next.from = 'cart'; }   // opened from the basket drawer: closing goes back to it
     sheet = next;
+    sheetEl.className = 'sheet k-' + next.kind;
     sheetEl.innerHTML = sheetHtml();
     sheetEl.scrollTop = 0;
     sheetEl.classList.add('fresh');
@@ -1016,6 +1102,7 @@
   }
   function closeSheet() {
     if (!sheet) { return; }
+    if (sheet.from === 'cart' && wide) { openSheet({ kind: 'cart' }); return; }
     sheet = null;
     app.classList.remove('sheet-open');
     syncHist();
@@ -1041,7 +1128,7 @@
     fontLink.href = 'https://fonts.googleapis.com/css2?' + LOOKS.find((l) => l.id === id).fonts + '&display=swap';
     if (!quiet) {
       try { history.replaceState(history.state, '', '#look-' + id); } catch (e) { /* not allowed in this frame */ }
-      if (!activeTab() && !['welcome', 'order', 'sent', 'search'].includes(route) && route.indexOf('cat/') !== 0) { route = 'home'; }
+      if (!wide && !activeTab() && !['welcome', 'order', 'sent', 'search'].includes(route) && route.indexOf('cat/') !== 0) { route = 'home'; }
       render(true);
       syncHist();
     }
@@ -1058,13 +1145,23 @@
     toast(t(S.fav[id] ? 'savedToast' : 'unsavedToast'));
   }
 
-  /* ---------- the controls beside the phone (wide screens) ---------- */
+  /* ---------- the prototype's strip above the shop (wide screens) ---------- */
   const sideLooks = document.getElementById('sideLooks');
-  sideLooks.innerHTML = LOOKS.map((l) => '<button type="button" data-set-look="' + l.id + '"><b>' + l.id.toUpperCase() + '</b><span>' + l.name + '</span></button>').join('');
+  sideLooks.innerHTML = LOOKS.map((l) => '<button type="button" data-set-look="' + l.id + '" title="' + l.name + '" aria-label="Look ' + l.id.toUpperCase() + ', ' + l.name + '">' + l.id.toUpperCase() + '</button>').join('');
   function syncSide() {
-    document.querySelectorAll('.side [data-set-look]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-set-look') === S.look)));
-    document.querySelectorAll('.side [data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === S.lang)));
+    document.querySelectorAll('.pbar [data-set-look]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-set-look') === S.look)));
+    document.querySelectorAll('.pbar [data-view]').forEach((b) => b.setAttribute('aria-pressed', String((b.getAttribute('data-view') === 'phone') === (S.view === 'phone'))));
+    document.getElementById('lookName').textContent = LOOKS.find((l) => l.id === S.look).name;
   }
+  /* The window crossed 1000 px, or the strip's switch was used: the other layout is drawn. */
+  function remode() {
+    if ((wideMq.matches && S.view !== 'phone') === wide) { syncSide(); return; }
+    if (sheet && sheet.kind === 'cart') { sheet = null; app.classList.remove('sheet-open'); }   // the drawer belongs to the desktop layout
+    anim = 'fade';
+    render(true);
+    syncHist();
+  }
+  wideMq.addEventListener('change', remode);
 
   /* ---------- events ---------- */
   /* Each name below is an action on a control. None may also sit on #app or another wrapper:
@@ -1073,7 +1170,7 @@
   const ATTRS = ['data-go', 'data-back', 'data-tab', 'data-open', 'data-add', 'data-inc', 'data-dec', 'data-lang', 'data-pick-lang', 'data-toggle-lang',
     'data-set-look', 'data-close', 'data-qty', 'data-sinc', 'data-sdec', 'data-opt', 'data-commit', 'data-mode', 'data-when', 'data-miss', 'data-pay',
     'data-usual', 'data-again', 'data-help', 'data-copy', 'data-restart', 'data-filter', 'data-send', 'data-fav', 'data-recent', 'data-clear-recent',
-    'data-install', 'data-dial', 'data-dial-step'];
+    'data-install', 'data-dial', 'data-dial-step', 'data-bag', 'data-view'];
   document.addEventListener('click', (event) => {
     const el = event.target.closest(ATTRS.map((a) => '[' + a + ']').join(','));
     if (!el) { return; }
@@ -1114,6 +1211,8 @@
       return;
     }
     if (has('data-help')) { openSheet({ kind: 'help' }); return; }
+    if (has('data-bag')) { if (route !== 'cart') { openSheet({ kind: 'cart' }); } return; }
+    if (has('data-view')) { S.view = val('data-view') === 'phone' ? 'phone' : ''; save(); remode(); return; }
     if (has('data-go')) { go(val('data-go')); return; }
     if (has('data-back')) { back(); return; }
     if (has('data-tab')) { toTab(val('data-tab')); return; }
@@ -1131,9 +1230,10 @@
     if (has('data-fav')) { toggleFav(val('data-fav')); return; }
     if (has('data-recent')) {
       query = val('data-recent');
-      document.getElementById('q').value = query;
+      const box = document.getElementById(wide ? 'dq' : 'q');
+      box.value = query;
       document.getElementById('results').innerHTML = results();
-      document.getElementById('q').focus({ preventScroll: true });   // the chip is gone with the old results; typing goes on in the box
+      box.focus({ preventScroll: true });   // the chip is gone with the old results; typing goes on in the box
       return;
     }
     if (has('data-clear-recent')) { S.recent = []; save(); document.getElementById('results').innerHTML = results(); return; }
@@ -1154,10 +1254,8 @@
         return;
       }
       el.removeAttribute('data-armed');
-      if (el.closest('.side')) { el.textContent = 'Start again from the welcome screen'; }
-      const look = S.look;
-      S = blank();
-      S.look = look;
+      if (el.closest('.pbar')) { el.textContent = 'Start again'; }
+      S = Object.assign(blank(), { look: S.look, view: S.view });
       save();
       stack = [];
       route = 'welcome';
@@ -1198,7 +1296,12 @@
     const el = event.target;
     const key = el.getAttribute && el.getAttribute('data-field');
     if (!key) { return; }
-    if (key === 'q') { query = el.value; document.getElementById('results').innerHTML = results(); return; }
+    if (key === 'q') {
+      query = el.value;
+      if (wide && route !== 'search') { go('search'); return; }   // typing in the top bar opens the results under it
+      document.getElementById('results').innerHTML = results();
+      return;
+    }
     if (key === 'note') { if (sheet) { sheet.note = el.value; } return; }
     if (key === 'onote') { S.note = el.value; } else { S.profile[key] = el.value; }
     save();
